@@ -115,9 +115,37 @@ User pasted flyer copy (hardwired tracker, live road list, SMS alerts, AI chat, 
 - (Earlier note) Step 2 plan sent to the owner (founding price, card up front or not, referral reward). Findings that shaped it: the no-card trial created at sign-up never expires (access checks the status only, nothing ends it); the homepage still has invented testimonials, "247 vans live" and "1,200+ businesses"; starting Stripe checkout clears a grandfathered business's free access even if the owner backs out.
 - **Known, not fixed:** the food-type dropdown and shortcut buttons on the search bar are passed along in the link but the results map ignores them (it has its own filter chips underneath).
 
+## Live GPS tracking & route map upgrade (2026-12-04)
+
+**What was wrong.** The only thing that ever told FoodTaxi where the van was is the "GO LIVE" page in the driver's phone browser. A phone browser stops sending GPS the moment the screen locks or the page is put in the background, so the last position stayed on the map — the van page was showing a position from 02:46 at the owner's home, with a marker hard-coded to say "LIVE". Separately, the database let anyone read every GPS point the van had ever sent.
+
+**What changed (code is live once pushed; items marked ⏳ also need the database change below).**
+- **One honest decision about what the public sees** (`lib/tracking/visibility.ts`, used by every public route): a position under 60 seconds old is "LIVE"; up to 15 minutes old is "Last known position" with its real time; older than that is not sent to the browser at all. Outside working hours (90 min before the first stop to 45 min after the last, unless a route was started by hand) nothing is sent, so the overnight parking place is never published. Nothing is ever invented or simulated.
+- **A GPS source that works with the phone locked**: a private per-van web address (`/api/tracking/ingest/<van>/<key>`) that the free app Traccar Client (or OwnTracks) sends to in the background. The key is derived from a server secret, never stored in the browser bundle. Dashboard → Tracking shows the address and the setup steps. Browser "GO LIVE" still works, now with a warning that it needs the screen on, and only the van's owner/staff can post a position (before, anyone could).
+- **New customer map** (`components/map/LiveRouteTracker.tsx`) on the van page and on a shareable link `/track/<business slug>`: van logo marker that glides between positions, follow mode that pauses when the map is moved, "Follow van" / "Full route" / "Find me", numbered stop pins with status colours and labels, road-following route line, next-stop panel, route progress ("Stop 2 of 9"), day selector (today, tomorrow, rest of the week; closed days say closed), directions to the live van (only when live) or to a stop, reconnects by itself after a signal drop.
+- **Stops come from the existing schedule** (`van_schedule`) — one pin per row, so 9 rows = 9 pins, and two stops with the same street name stay separate. ⏳ A stop only gets a pin after the owner confirms its position in Dashboard → Tracking → Stop pins ("Find on map" suggests a place from the address; the owner checks/drags it and saves). Nothing is guessed.
+- **Arrival times**: only from the van's real position plus road driving time (OSRM), labelled "driving-time estimate" — it has no live traffic. If the van's position is not fresh, only the scheduled time is shown.
+- **Route progress** ⏳: two GPS readings in a row within 75 m of the next stop mark it arrived; two beyond 160 m mark it left; poor-accuracy readings are ignored; only the next stop in order can be ticked. The driver can always override.
+- **Driver controls** (Dashboard → Tracking): start/end route, arrived / left / done / cancel stop / undo, cancel all remaining stops; ⏳ delay a stop, move a stop up/down, add a one-off stop, "temporarily unavailable" / resume, and the privacy setting (scheduled hours only / whenever tracking / never).
+- **Fix found on the way**: Next.js was caching database reads made by server routes (for up to a year) unless the request's cookies had been read first. The shared database clients now never cache (`lib/supabase/server.ts`). Routes that build their own client instead of using the shared one have not been reviewed for this.
+
+**Tested here**: 45 unit tests for the rules above (176 in total pass) and ~60 browser checks against a stand-in database and stand-in map services: stale position not shown as live, out-of-hours position not sent on any public route, 9-stop and 8-stop days, closed day, future day, arrival/departure detection, off-route, cancellations, delays, re-ordering, one-off stop, pause/resume, signal loss and recovery, phone widths 390 and 293.
+
+**NOT tested — be honest about this**: a real phone sending real GPS. The tracking-app formats were written from the apps' published formats; the map/route services (OpenStreetMap tiles, Nominatim, OSRM) cannot be reached from the build machine. Do not tell customers "live tracking" until one real round has been watched on the live site.
+
+**WAITING ON THE OWNER**
+1. Run `supabase/migrations/20240065_live_tracking_routes.sql` in Supabase (adds columns only, plus removes the public read access to the GPS history). Everything marked ⏳ is switched off until then; the rest works without it.
+2. Install Traccar Client on the driver's phone and paste in the address from Dashboard → Tracking.
+3. Pin the stops (Dashboard → Tracking → Stop pins).
+4. Optional: set `TRACKING_INGEST_SECRET` in Vercel (otherwise the key is derived from the existing service key; changing either changes the private address).
+
+**Known limits**: the public OSRM and Nominatim servers are free demo services with no guarantee — fine for one van, should be replaced (or self-hosted) before many vans rely on them (`ROUTING_BASE_URL`, `GEOCODE_BASE_URL`). iPhone Safari cannot track in the background; that is why the tracking app is the recommended source. A schedule that runs past midnight makes the "working hours" window cover most of the day.
+
 ---
 
 ## Open items
+- **Tracking**: owner to run migration `20240065`, set up Traccar Client, pin the stops, then do one real-phone test (see "Live GPS tracking & route map upgrade").
+- Migration `20240064` (subscription lock-down + founding/referral fields) still not run.
 - `main` is behind the working branch (see item 6); sync it at the next milestone.
 - Stripe checkout: price id corrected, but a real "Start Free Trial" run through Stripe is still to be tested.
 - Re-enable builds on `ricky-research` / `evidentia-research` / `youtube-automation` when they are next worked on (clear the Ignored Build Step and re-enable preview deployments — see item 7).

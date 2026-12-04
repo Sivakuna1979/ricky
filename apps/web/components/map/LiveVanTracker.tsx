@@ -37,9 +37,13 @@ export function LiveVanTracker({ vanId, vanName, logo, pickup, height = '300px' 
       try {
         const d = await fetch(`/api/tracking/${vanId}/location?t=${Date.now()}`, { cache: 'no-store' }).then(r => r.json())
         if (stop) return
+        // The server only returns a position the public may see (fresh, and
+        // inside the van's working hours) and says whether it is live.
         if (d?.latitude) {
           setLoc(d)
-          setStale(Date.now() - new Date(d.recorded_at).getTime() > 90e3)
+          setStale(d.state !== 'live')
+        } else {
+          setLoc(null)
         }
       } catch {}
     }
@@ -76,12 +80,13 @@ export function LiveVanTracker({ vanId, vanName, logo, pickup, height = '300px' 
       }
       const vanIcon = L.divIcon({
         className: '',
-        html: `<div style="width:46px;height:46px;border-radius:50%;background:#fff;border:3px solid #f97316;box-shadow:0 2px 12px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;overflow:hidden;">${logo ? `<img src="${logo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />` : '<span style="font-size:24px;">🚐</span>'}</div><div style="text-align:center;font-size:10px;font-weight:800;color:#f97316;text-shadow:0 1px 2px #fff;margin-top:2px;white-space:nowrap;">LIVE</div>`,
+        html: `<div style="width:46px;height:46px;border-radius:50%;background:#fff;border:3px solid #f97316;box-shadow:0 2px 12px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;overflow:hidden;">${logo ? `<img src="${logo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />` : '<span style="font-size:24px;">🚐</span>'}</div><div style="text-align:center;font-size:10px;font-weight:800;color:${loc.state === 'live' ? '#16a34a' : '#6b7280'};text-shadow:0 1px 2px #fff;margin-top:2px;white-space:nowrap;">${loc.state === 'live' ? 'LIVE' : 'LAST SEEN'}</div>`,
         iconSize: [46, 60], iconAnchor: [23, 30],
       })
       if (!vanMarkerRef.current) {
         vanMarkerRef.current = L.marker([loc.latitude, loc.longitude], { icon: vanIcon }).addTo(mapRef.current)
       } else {
+        vanMarkerRef.current.setIcon(vanIcon)
         vanMarkerRef.current.setLatLng([loc.latitude, loc.longitude])
         // Keep the moving van on screen (gentle pan if it drifts near the edge)
         if (fittedRef.current && !mapRef.current.getBounds().pad(-0.15).contains([loc.latitude, loc.longitude])) {
@@ -148,10 +153,17 @@ export function LiveVanTracker({ vanId, vanName, logo, pickup, height = '300px' 
       </div>
       <div ref={divRef} style={{ height, width:'100%' }} />
       <div style={{ display:'flex', gap:8, padding:'8px', background:'#0d1427' }}>
-        <a href={`https://www.google.com/maps/dir/?api=1&destination=${loc.latitude},${loc.longitude}`} target="_blank" rel="noopener noreferrer"
-          style={{ flex:1, textAlign:'center', padding:'10px', borderRadius:10, background:'linear-gradient(135deg,#f97316,#ea580c)', color:'#fff', fontWeight:800, fontSize:13, textDecoration:'none' }}>
-          🧭 Directions to the van
-        </a>
+        {/* Only to a live position — never send someone to where the van was. */}
+        {!stale ? (
+          <a href={`https://www.google.com/maps/dir/?api=1&destination=${loc.latitude},${loc.longitude}`} target="_blank" rel="noopener noreferrer"
+            style={{ flex:1, textAlign:'center', padding:'10px', borderRadius:10, background:'linear-gradient(135deg,#f97316,#ea580c)', color:'#fff', fontWeight:800, fontSize:13, textDecoration:'none' }}>
+            🧭 Directions to the van
+          </a>
+        ) : (
+          <div style={{ flex:1, textAlign:'center', padding:'10px', borderRadius:10, background:'rgba(255,255,255,0.05)', color:'#9ca3af', fontWeight:600, fontSize:12 }}>
+            Waiting for the van's next position…
+          </div>
+        )}
         {userPos && (
           <button onClick={() => { fittedRef.current = false; if (mapRef.current) mapRef.current.setView([userPos.lat, userPos.lng], 15) }}
             style={{ padding:'10px 14px', borderRadius:10, background:'rgba(59,130,246,0.15)', border:'1px solid rgba(59,130,246,0.4)', color:'#93c5fd', fontWeight:700, fontSize:13, cursor:'pointer' }}>

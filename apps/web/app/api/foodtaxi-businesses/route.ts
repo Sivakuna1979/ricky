@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { NextRequest, NextResponse } from 'next/server'
-import { LIVE_STALE_MS } from '@/lib/tracking/liveness'
+import { createAdminClient } from '@/lib/supabase/server'
+import { publicVanPosition } from '@/lib/tracking/publicPosition'
 
 
 export async function GET(_req: NextRequest) {
@@ -30,26 +31,21 @@ export async function GET(_req: NextRequest) {
     }))
 
     // Prefer a van's actual live GPS position over the registered address —
-    // a business trading live nearby should show its real distance, not
-    // wherever it's registered, or a customer could miss it as "far away"
-    // when it's actually round the corner.
+    // a business trading live nearby should show its real distance. The
+    // position comes through the same privacy rules as the tracking map
+    // (fresh, and inside the van's working hours), read on the server: the
+    // public has no direct access to location history.
     const liveVanIds = [...new Set(list.map((b: any) => b.liveVanId).filter(Boolean))]
     if (liveVanIds.length) {
       try {
-        const inList = liveVanIds.map((id: string) => `"${id}"`).join(',')
-        const locs = await fetch(
-          `${url}/rest/v1/live_locations?van_id=in.(${inList})&select=van_id,latitude,longitude,recorded_at&order=recorded_at.desc`,
-          { headers, cache: 'no-store' }
-        ).then(r => r.json())
-        const latestByVan: Record<string, any> = {}
-        for (const l of Array.isArray(locs) ? locs : []) {
-          if (!latestByVan[l.van_id]) latestByVan[l.van_id] = l // first hit per van = most recent, already sorted desc
-        }
+        const admin = await createAdminClient()
+        const positions = await Promise.all(liveVanIds.map(async (id: string) => [id, await publicVanPosition(admin, id).catch(() => null)] as const))
+        const byVan = Object.fromEntries(positions)
         for (const b of list) {
-          const loc = b.liveVanId ? latestByVan[b.liveVanId] : null
-          if (loc && Date.now() - new Date(loc.recorded_at).getTime() < LIVE_STALE_MS) {
-            b.lat = loc.latitude
-            b.lng = loc.longitude
+          const pos = b.liveVanId ? byVan[b.liveVanId] : null
+          if (pos && pos.state === 'live') {
+            b.lat = pos.lat
+            b.lng = pos.lng
             b.isLive = true
           }
         }
