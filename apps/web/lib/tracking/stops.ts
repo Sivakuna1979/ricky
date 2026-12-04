@@ -201,3 +201,18 @@ export function applyEta(stops: PublicStop[], opts: {
   }
   return out
 }
+
+// Where the timetable says the van should be at this minute — used only when
+// no route is running, so there is no real progress to show. It never changes
+// a stop's status (only real events do that); it adds a separate, clearly
+// "scheduled" hint so the page does not call a 16:30 stop "first" at 18:00.
+export function withScheduleClock<T extends { arrive: string | null; depart: string | null; status: string }>(stops: T[], nowMinutes: number): (T & { sched?: 'passed' | 'now' | 'later' })[] {
+  return stops.map(s => {
+    if (s.status === 'cancelled') return s
+    const a = hmToMinutes(s.arrive), d = hmToMinutes(s.depart)
+    if (a == null) return s
+    const end = d != null && d > a ? d : a
+    const sched = nowMinutes < a ? 'later' : nowMinutes < end ? 'now' : 'passed'
+    return { ...s, sched }
+  })
+}

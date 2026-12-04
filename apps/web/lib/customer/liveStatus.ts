@@ -8,6 +8,7 @@
 // notion of "current stop".
 import { getSessionForDate } from '@/lib/routes/sessions'
 import { LIVE_STALE_MS } from '@/lib/tracking/liveness'
+import { londonNow } from '@/lib/tracking/londonTime'
 
 
 function currentAndNextStop(session: any) {
@@ -31,8 +32,11 @@ function publicRouteFromSession(session: any) {
 }
 
 export async function getVanLiveStatus(admin: any, van: { id: string; tracking_status?: string; accepts_online_orders?: boolean }) {
-  const todayIso = new Date().toISOString().slice(0, 10)
-  const dow = (new Date().getDay() + 6) % 7
+  // UK time, not the server's (UTC): in summer the two differ by an hour, and
+  // around midnight by a day.
+  const london = londonNow()
+  const todayIso = london.date
+  const dow = london.dow
 
   let tradingStatus: 'LIVE_NOW' | 'SCHEDULED_TODAY' | 'NOT_TRADING' = 'NOT_TRADING'
   let currentStop: any = null
@@ -76,7 +80,7 @@ export async function getVanLiveStatus(admin: any, van: { id: string; tracking_s
     try {
       const { data: scheduleStops } = await admin.from('van_schedule').select('location_name, arrival_time, departure_time').eq('van_id', van.id).eq('day_of_week', dow).order('arrival_time')
       if (scheduleStops?.length) {
-        const nowHm = new Date().toTimeString().slice(0, 5)
+        const nowHm = london.hm
         const upcoming = scheduleStops.find((s: any) => s.departure_time >= nowHm) ?? scheduleStops[0]
         nextStop = { location_name: upcoming.location_name, scheduled_arrival: upcoming.arrival_time }
         stopSource = 'scheduled'
