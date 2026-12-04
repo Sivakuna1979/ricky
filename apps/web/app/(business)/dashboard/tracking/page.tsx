@@ -2,6 +2,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { GoLiveVan } from '@/components/tracking/GoLiveVan'
+import { StopPins } from '@/components/tracking/StopPins'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Tracking — FoodTaxi' }
@@ -17,7 +18,7 @@ export default async function TrackingPage() {
   let business: any = null
   try {
     if (userData?.id) {
-      const { data: b } = await supabase.from('businesses').select('id, name').eq('owner_id', userData.id).maybeSingle()
+      const { data: b } = await supabase.from('businesses').select('id, name, slug').eq('owner_id', userData.id).maybeSingle()
       business = b
     }
     if (!business) { const { data: r } = await supabase.rpc('get_my_business'); if (r) business = r }
@@ -81,24 +82,23 @@ export default async function TrackingPage() {
           <div className="main">
             <div style={{ marginBottom:24 }}>
               <h1 style={{ fontSize:22, fontWeight:800, margin:'0 0 4px', color:'#111' }}>Live Tracking</h1>
-              <p style={{ color:'#888', margin:0, fontSize:13 }}>Tap GO LIVE when you set off — customers watch your van move on your page, just like Uber</p>
+              <p style={{ color:'#888', margin:0, fontSize:13 }}>See whether customers can see your van, set up tracking, and run today's route</p>
             </div>
-            <div style={{ background:'#fff', borderRadius:14, padding:'24px', boxShadow:'0 1px 3px rgba(0,0,0,0.07)' }}>
-              {(vans ?? []).length === 0 ? (
-                <div style={{ textAlign:'center', padding:'32px 0' }}>
-                  <div style={{ fontSize:48, marginBottom:12 }}>🗺️</div>
-                  <div style={{ fontSize:16, fontWeight:700, color:'#111', marginBottom:8 }}>No vans to track</div>
-                  <div style={{ fontSize:14, color:'#888', marginBottom:20 }}>Add a van first to use live tracking</div>
-                  <a href="/dashboard/vans" style={{ padding:'10px 24px', borderRadius:10, background:'#f97316', color:'#fff', fontSize:14, fontWeight:700, textDecoration:'none' }}>Manage Vans</a>
+            {(vans ?? []).length === 0 ? (
+              <div style={{ background:'#fff', borderRadius:14, padding:'24px', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', textAlign:'center' }}>
+                <div style={{ fontSize:48, marginBottom:12 }}>🗺️</div>
+                <div style={{ fontSize:16, fontWeight:700, color:'#111', marginBottom:8 }}>No vans to track</div>
+                <div style={{ fontSize:14, color:'#888', marginBottom:20 }}>Add a van first to use live tracking</div>
+                <a href="/dashboard/vans" style={{ padding:'10px 24px', borderRadius:10, background:'#f97316', color:'#fff', fontSize:14, fontWeight:700, textDecoration:'none' }}>Manage Vans</a>
+              </div>
+            ) : (
+              (vans ?? []).map(van => (
+                <div key={van.id}>
+                  <GoLiveVan van={van} businessSlug={business.slug ?? null} />
+                  <StopPins vanId={van.id} />
                 </div>
-              ) : (
-                <div style={{ display:'flex', flexDirection:'column' }}>
-                  {(vans ?? []).map(van => (
-                    <GoLiveVan key={van.id} van={van} />
-                  ))}
-                </div>
-              )}
-            </div>
+              ))
+            )}
           </div>
         </div>
         <nav className="bottom">

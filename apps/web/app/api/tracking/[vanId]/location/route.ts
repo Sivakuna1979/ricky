@@ -1,68 +1,44 @@
 // @ts-nocheck
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
+import { authorizeVan } from '@/lib/tracking/authorizeVan'
+import { parseFix } from '@/lib/tracking/ingestFormat'
+import { recordPosition } from '@/lib/tracking/record'
+import { publicVanPosition } from '@/lib/tracking/publicPosition'
 
-// POST /api/tracking/[vanId]/location
-// Called by the driver app every few seconds
-export async function POST(
-  req: NextRequest,
-  { params }: { params: { vanId: string } }
-) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+export const dynamic = 'force-dynamic'
 
-  const body = await req.json()
-  const { latitude, longitude, heading, speed, accuracy } = body
+// POST /api/tracking/[vanId]/location — the driver's browser ("GO LIVE") sends
+// a GPS fix every few seconds while the page is open. Only someone who owns
+// or works on this van may post for it.
+export async function POST(req: NextRequest, { params }: { params: { vanId: string } }) {
+  const auth = await authorizeVan(params.vanId)
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
-  if (!latitude || !longitude) {
-    return NextResponse.json({ error: 'latitude and longitude are required' }, { status: 400 })
-  }
+  const body = await req.json().catch(() => null)
+  const parsed = parseFix({}, body)
+  if (!parsed.ok) return NextResponse.json({ error: 'latitude and longitude are required', reason: parsed.reason }, { status: 400 })
 
-  const { data: userData } = await supabase
-    .from('users')
-    .select('id')
-    .eq('auth_id', user.id)
-    .single()
-
-  // Insert location (RLS ensures only allowed drivers can post)
-  const { error } = await supabase.from('live_locations').insert({
-    van_id: params.vanId,
-    driver_id: userData?.id,
-    latitude,
-    longitude,
-    heading,
-    speed,
-    accuracy,
-    recorded_at: new Date().toISOString(),
-  })
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-
-  // Update van tracking_status to live
-  await supabase
-    .from('vans')
-    .update({ tracking_status: 'live' })
-    .eq('id', params.vanId)
-
-  return NextResponse.json({ ok: true })
+  const admin = await createAdminClient()
+  const result = await recordPosition(admin, params.vanId, parsed.fix, auth.userId)
+  if (!result.ok) return NextResponse.json({ error: result.reason }, { status: result.status ?? 500 })
+  return NextResponse.json({ ok: true, stored: result.stored })
 }
 
-// GET /api/tracking/[vanId]/location — returns latest location
-export async function GET(
-  req: NextRequest,
-  { params }: { params: { vanId: string } }
-) {
-  const supabase = await createClient()
-
-  const { data, error } = await supabase
-    .from('live_locations')
-    .select('*')
-    .eq('van_id', params.vanId)
-    .order('recorded_at', { ascending: false })
-    .limit(1)
-    .single()
-
-  if (error) return NextResponse.json({ location: null })
-  return NextResponse.json(data)
+// GET /api/tracking/[vanId]/location — the van's position for a public map.
+// Returns coordinates only when the public may see them: fresh, and inside
+// the van's working hours. An old or out-of-hours position is not returned,
+// so the place a van is parked overnight is never published.
+export async function GET(_req: NextRequest, { params }: { params: { vanId: string } }) {
+  try {
+    const admin = await createAdminClient()
+    const t = await publicVanPosition(admin, params.vanId)
+    if (!t || t.state === 'off') return NextResponse.json({ location: null, state: 'off', reason: t?.reason ?? 'no_signal' })
+    return NextResponse.json({
+      state: t.state, latitude: t.lat, longitude: t.lng, heading: t.heading, speed: t.speed, accuracy: t.accuracy,
+      recorded_at: t.updatedAt, age_seconds: t.ageSeconds,
+    })
+  } catch {
+    return NextResponse.json({ location: null, state: 'off', reason: 'no_signal' })
+  }
 }

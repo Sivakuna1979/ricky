@@ -65,11 +65,47 @@ export async function endRouteSession(admin: any, sessionId: string, endedBy: st
 // Manual arrival/departure marking (G10) — never inferred from schedule
 // time; scheduled_arrival/scheduled_departure stay untouched alongside
 // these actual_* fields.
-export async function markStopStatus(admin: any, stopId: string, status: 'arrived' | 'departed' | 'skipped') {
+export async function markStopStatus(admin: any, stopId: string, status: 'arrived' | 'departed' | 'skipped' | 'pending') {
   const update: any = { status }
   if (status === 'arrived') update.actual_arrival_at = new Date().toISOString()
   if (status === 'departed') update.actual_departure_at = new Date().toISOString()
+  // "Undo": back to not-yet-visited, so a wrong tap (or a wrong automatic
+  // GPS call) can be corrected.
+  if (status === 'pending') { update.actual_arrival_at = null; update.actual_departure_at = null }
   await admin.from('route_session_stops').update(update).eq('id', stopId)
+}
+
+// Cancels every stop that has not been visited yet. They stay in the route as
+// cancelled so customers can see what changed.
+export async function cancelRemainingStops(admin: any, sessionId: string) {
+  await admin.from('route_session_stops').update({ status: 'skipped' }).eq('route_session_id', sessionId).eq('status', 'pending')
+}
+
+// Swaps a stop with its neighbour in the running order.
+export async function moveStop(admin: any, sessionId: string, stopId: string, direction: 'up' | 'down') {
+  const { data: stops } = await admin.from('route_session_stops').select('id, sequence').eq('route_session_id', sessionId).order('sequence')
+  const list = stops ?? []
+  const i = list.findIndex((s: any) => s.id === stopId)
+  const j = direction === 'up' ? i - 1 : i + 1
+  if (i < 0 || j < 0 || j >= list.length) return
+  // Re-number the whole list so sequences stay unique and gap-free.
+  const reordered = [...list]
+  ;[reordered[i], reordered[j]] = [reordered[j], reordered[i]]
+  for (let k = 0; k < reordered.length; k++) {
+    if (reordered[k].sequence !== k || k === i || k === j) await admin.from('route_session_stops').update({ sequence: k }).eq('id', reordered[k].id)
+  }
+}
+
+// Adds a one-off stop to today's route only (the weekly schedule is untouched).
+export async function addTemporaryStop(admin: any, sessionId: string, stop: { location_name: string; scheduled_arrival?: string | null; scheduled_departure?: string | null }) {
+  const { data: stops } = await admin.from('route_session_stops').select('sequence').eq('route_session_id', sessionId).order('sequence', { ascending: false }).limit(1)
+  const sequence = (stops?.[0]?.sequence ?? -1) + 1
+  const { data, error } = await admin.from('route_session_stops').insert({
+    route_session_id: sessionId, van_schedule_id: null, sequence,
+    location_name: stop.location_name, scheduled_arrival: stop.scheduled_arrival ?? null, scheduled_departure: stop.scheduled_departure ?? null,
+  }).select().single()
+  if (error) throw error
+  return data
 }
 
 // The stop a fresh POS sale should default to (G5) — the earliest stop

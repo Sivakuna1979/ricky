@@ -6,10 +6,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { getStaffContext } from '@/lib/staffContext'
-import { markStopStatus } from '@/lib/routes/sessions'
+import { markStopStatus, moveStop } from '@/lib/routes/sessions'
 import { getEmbedding, EMBEDDING_MODEL } from '@/lib/memory/embeddings'
 
-// Body: { status?: 'arrived'|'departed'|'skipped', notes? }
+// Body: { status?: 'arrived'|'departed'|'skipped'|'pending', move?: 'up'|'down', delay_minutes?, notes? }
 export async function PATCH(req: NextRequest, { params }: { params: { id: string; stopId: string } }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -25,7 +25,18 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (!stop) return NextResponse.json({ error: 'Stop not found' }, { status: 404 })
 
   const body = await req.json()
-  if (body.status) await markStopStatus(admin, params.stopId, body.status)
+  if (body.status) {
+    if (!['arrived', 'departed', 'skipped', 'pending'].includes(body.status)) return NextResponse.json({ error: 'Unknown status' }, { status: 400 })
+    await markStopStatus(admin, params.stopId, body.status)
+  }
+  if (body.move === 'up' || body.move === 'down') await moveStop(admin, params.id, params.stopId, body.move)
+  // Running late: how many minutes after the scheduled time the driver now
+  // expects to arrive. Needs the tracking database update (delay_minutes).
+  if (body.delay_minutes != null) {
+    const delay = Math.max(0, Math.min(180, Math.round(Number(body.delay_minutes) || 0)))
+    const { error: delayErr } = await admin.from('route_session_stops').update({ delay_minutes: delay }).eq('id', params.stopId)
+    if (delayErr) return NextResponse.json({ error: 'Delays need the tracking database update to be run first.', needs_database_update: true }, { status: 409 })
+  }
 
   if (body.notes?.trim()) {
     await admin.from('route_session_stops').update({ notes: body.notes.trim() }).eq('id', params.stopId)
