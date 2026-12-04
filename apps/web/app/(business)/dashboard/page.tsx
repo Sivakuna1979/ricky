@@ -85,6 +85,9 @@ export default async function BusinessDashboardPage() {
     if (rpcBiz) business = rpcBiz
   }
 
+  // A platform admin with no business of their own goes to the admin area,
+  // not the sign-up form. (/admin is guarded separately in middleware.)
+  if (!business && userData?.role === 'super_admin') redirect('/admin')
   if (!business) redirect('/register/business')
 
   const { data: vans } = await supabase
