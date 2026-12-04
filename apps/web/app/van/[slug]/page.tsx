@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { Suspense } from 'react'
+import { headers } from 'next/headers'
 import VanProfileClient from '@/components/van/VanProfileClient'
 
 // J64 — SEO/share metadata for the public van page. Server component so
@@ -13,7 +14,7 @@ async function getBusinessForMetadata(slug: string) {
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    const res = await fetch(`${url}/rest/v1/businesses?select=name,description,city,postcode,business_type,address,phone,latitude,longitude&slug=eq.${encodeURIComponent(slug)}&limit=1`, {
+    const res = await fetch(`${url}/rest/v1/businesses?select=name,description,city,postcode,business_type,address_line1,phone&slug=eq.${encodeURIComponent(slug)}&limit=1`, {
       headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: 'no-store',
     })
     if (!res.ok) return null
@@ -30,11 +31,21 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const title = `${business.name} — Order Online | FoodTaxi`
   const description = business.description?.slice(0, 155)
     || `Order from ${business.name}${business.city ? ` in ${business.city}` : ''} — track them live and order ahead on FoodTaxi.`
+  // Absolute URLs built from the host the link was shared on, so the
+  // preview image is fetched from the same domain (www or apex).
+  const h = headers()
+  const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'www.thefoodtaxi.com'
+  const proto = h.get('x-forwarded-proto') ?? 'https'
+  const base = `${proto}://${host}`
+  const slug = encodeURIComponent(params.slug)
+  const pageUrl = `${base}/van/${slug}`
+  const image = { url: `${base}/api/van-logo/${slug}`, width: 512, height: 512, alt: `${business.name} logo` }
   return {
-    title,
+    title: { absolute: title },
     description,
-    openGraph: { title, description, type: 'website' },
-    twitter: { card: 'summary', title, description },
+    alternates: { canonical: pageUrl },
+    openGraph: { title, description, type: 'website', url: pageUrl, siteName: 'Food Taxi', images: [image] },
+    twitter: { card: 'summary', title, description, images: [image.url] },
   }
 }
 
@@ -53,17 +64,14 @@ function buildJsonLd(business: any, slug: string) {
     url: `${siteUrl}/van/${slug}`,
     ...(business.business_type ? { servesCuisine: business.business_type } : {}),
     ...(business.phone ? { telephone: business.phone } : {}),
-    ...((business.address || business.city || business.postcode) ? {
+    ...((business.address_line1 || business.city || business.postcode) ? {
       address: {
         '@type': 'PostalAddress',
-        ...(business.address ? { streetAddress: business.address } : {}),
+        ...(business.address_line1 ? { streetAddress: business.address_line1 } : {}),
         ...(business.city ? { addressLocality: business.city } : {}),
         ...(business.postcode ? { postalCode: business.postcode } : {}),
         addressCountry: 'GB',
       },
-    } : {}),
-    ...((business.latitude && business.longitude) ? {
-      geo: { '@type': 'GeoCoordinates', latitude: business.latitude, longitude: business.longitude },
     } : {}),
   }
 }
