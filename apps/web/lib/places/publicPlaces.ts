@@ -9,7 +9,8 @@ export const PUBLIC_PLACE_COLUMNS = 'google_place_id, name, address, postcode, l
 
 // Search rings, in miles: widen only until there is something to show.
 export const PUBLIC_PLACE_RADII_MILES = [5, 10, 25]
-export const PUBLIC_PLACE_LIMIT = 150
+// Nearest first; more than this turns a phone-sized map into a wall of pins.
+export const PUBLIC_PLACE_LIMIT = 80
 
 export type PublicPlace = {
   place_id: string
@@ -51,17 +52,16 @@ export function boundingBox(lat: number, lng: number, miles: number) {
 const norm = (s: string) => (s ?? '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '')
 
 // Which registered FoodTaxi business (if any) a Google listing is, so the
-// same business is not shown twice. Same rule the admin lookup uses:
-// identical postcode, or clearly the same name.
+// same business is not shown twice. Matched on the name only: a shared
+// postcode is not enough, because neighbouring businesses share one (on the
+// live data that rule hid a different chip shop next door to a FoodTaxi van).
 export function matchFoodTaxiSlug(
   place: { name?: string | null; postcode?: string | null },
   registered: { slug?: string | null; name?: string | null; postcode?: string | null }[],
 ): string | null {
-  const pc = (place.postcode ?? '').replace(/\s/g, '').toUpperCase()
   const gKey = norm(place.name ?? '')
   for (const b of registered) {
     if (!b?.slug) continue
-    if (pc && b.postcode && b.postcode.replace(/\s/g, '').toUpperCase() === pc) return b.slug
     const key = norm(b.name ?? '')
     if (key.length < 6 || gKey.length < 6) continue
     if (gKey.includes(key) || key.includes(gKey)) return b.slug

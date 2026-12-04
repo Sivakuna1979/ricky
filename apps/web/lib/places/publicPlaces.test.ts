@@ -80,16 +80,16 @@ describe('selectPublicPlaces', () => {
     expect(selectPublicPlaces(rows, origin, 5)).toHaveLength(PUBLIC_PLACE_LIMIT)
   })
 
-  it('tags a listing that is already a FoodTaxi business so it is not shown twice', () => {
+  it('tags a listing that is already a FoodTaxi business (by name, never by shared postcode)', () => {
     const registered = [{ slug: 'howe-and-co-fish-and-chips', name: 'Howe and Co Fish and Chips', postcode: 'KT9 2AN' }]
     const rows = [
       { ...storedRow, google_place_id: 'a', name: 'Howe & Co Fish and Chips Van 45', postcode: null },
-      { ...storedRow, google_place_id: 'b', name: 'Somewhere Else', postcode: 'KT9 2AN' },
+      { ...storedRow, google_place_id: 'b', name: 'Gilders Fish Place', postcode: 'KT9 2AN' }, // next door, same postcode
       { ...storedRow, google_place_id: 'c' },
     ]
     const out = selectPublicPlaces(rows, origin, 5, registered)
     expect(out.find(p => p.place_id === 'a')!.foodtaxi_slug).toBe('howe-and-co-fish-and-chips')
-    expect(out.find(p => p.place_id === 'b')!.foodtaxi_slug).toBe('howe-and-co-fish-and-chips')
+    expect(out.find(p => p.place_id === 'b')!.foodtaxi_slug).toBeNull()
     expect(out.find(p => p.place_id === 'c')!.foodtaxi_slug).toBeNull()
   })
 })
