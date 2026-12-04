@@ -23,6 +23,12 @@ function ResetPasswordForm() {
     const supabase = createClient()
     if (!code) { setReady(true); return }
     supabase.auth.exchangeCodeForSession(code)
+      .then(({ error: exchangeError }) => {
+        // exchangeCodeForSession resolves with { error } rather than throwing
+        // on a bad/expired/mismatched code — surface it instead of silently
+        // leaving the session unset.
+        if (exchangeError) setError(exchangeError.message)
+      })
       .catch((err) => setError(err?.message || 'This reset link is invalid or has expired.'))
       .finally(() => setReady(true))
   }, [searchParams])
