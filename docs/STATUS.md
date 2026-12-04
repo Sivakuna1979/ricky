@@ -13,7 +13,7 @@ Updated after each step. Most recent first.
 - Added `CLAUDE.md` at the repo root: every session works on `main` only, plus database column gotchas.
 - Fixed WhatsApp/social link previews for van pages (wrong column names made every page say "Van not found"; added the van logo as og:image via `/api/van-logo/<slug>`).
 - **STILL NEEDS THE OWNER (desktop browser):** vercel.com → food-taxi → Settings → Git → Production Branch → change to `main`. After that, remove `preview` from the 9 secret env vars' target scope (see item 1b below).
-- Known bug, not yet fixed: van page "View menu board →" link uses the van's slug instead of the business slug, so it shows "Van not found".
+- Fixed van page "View menu board →" link (it used the van's slug instead of the business slug, so it showed "Van not found").
 
 
 ## Step 1 — Make sure the live site is correct

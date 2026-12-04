@@ -846,8 +846,8 @@ export default function VanProfileClient({ slug }: { slug: string }) {
         <a href="/" style={{ display:'inline-block', padding:'10px 24px', background:'linear-gradient(135deg,var(--brand, #f97316),var(--brand2, #ea580c))', color:'#fff', borderRadius:12, textDecoration:'none', fontWeight:700, fontSize:13 }}>
           Powered by FoodTaxi
         </a>
-        {vans?.[0]?.slug && (
-          <a href={`/van/${vans[0].slug}/board`} style={{ fontSize:12, color:'#6b7280', textDecoration:'none' }}>View menu board →</a>
+        {vans?.length > 0 && (
+          <a href={`/van/${slug}/board`} style={{ fontSize:12, color:'#6b7280', textDecoration:'none' }}>View menu board →</a>
         )}
       </div>
     </div>
