@@ -40,7 +40,7 @@ export function Navbar() {
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .ft-nav-link{color:rgba(255,255,255,.62);text-decoration:none;font-size:14px;font-weight:500;transition:color .18s;padding:4px 0}
         .ft-nav-link:hover{color:#fff}
         .ft-nav-cta{background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;padding:9px 20px;border-radius:10px;font-size:14px;font-weight:700;text-decoration:none;transition:opacity .18s,transform .18s;display:inline-block}
@@ -49,7 +49,7 @@ export function Navbar() {
         .ft-nav-sign:hover{color:#fff}
         @media(max-width:768px){.ft-nav-desktop{display:none!important}}
         @media(min-width:769px){.ft-nav-mobile{display:none!important}}
-      `}</style>
+      ` }} />
 
       <header style={{ position:'relative', zIndex:100, background:'rgba(6,9,20,0.92)', backdropFilter:'blur(20px)', WebkitBackdropFilter:'blur(20px)', borderBottom:'1px solid rgba(255,255,255,0.07)' }}>
         <div style={{ maxWidth:1280, margin:'0 auto', padding:'0 20px', height:68, display:'flex', alignItems:'center', justifyContent:'space-between', gap:16 }}>

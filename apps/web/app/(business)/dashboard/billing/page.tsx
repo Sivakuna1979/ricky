@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { FOODTAXI_MONTHLY_PRICE_GBP, FOODTAXI_TRIAL_DAYS } from '@/lib/subscriptionConfig'
 import { computeHasAccess, trialDaysRemaining, embeddedSubscription, isSignupTrial, signupTrialExpired } from '@/lib/subscriptionAccess'
 import { StartSubscriptionButton, ManageSubscriptionButton } from '@/components/billing/SubscriptionActions'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Billing & Plan — FoodTaxi' }
@@ -102,7 +103,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { ex
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         html,body{margin:0;padding:0}
         .biz-wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
         .biz-topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
@@ -110,7 +111,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { ex
         .biz-main{flex:1;min-width:0;padding:24px;overflow-x:hidden;max-width:700px}
         .biz-body{display:flex;flex:1}
         .pub-site-link{display:inline-block}@media(max-width:700px){.biz-sidebar{display:none}.biz-main{padding:16px 14px 90px}.pub-site-link{display:none}}
-      `}</style>
+      ` }} />
       <div className="biz-wrap">
         <div className="biz-topbar">
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>
@@ -245,6 +246,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { ex
             </div>
           </div>
         </div>
+        <MobileNav activeHref="/dashboard/billing" />
       </div>
     </>
   )

@@ -301,11 +301,11 @@ function SectionEvents() {
         </div>
       </div>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @media(max-width:700px){
           #book-event .ft-event-split{grid-template-columns:1fr!important}
         }
-      `}</style>
+      ` }} />
     </section>
   )
 }
@@ -369,7 +369,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         *,*::before,*::after{box-sizing:border-box}
         body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
         @keyframes ft-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
@@ -405,7 +405,7 @@ export default async function HomePage() {
           .ft-van-grid{grid-template-columns:1fr}
           .ft-cat-grid{grid-template-columns:repeat(2,1fr)}
         }
-      `}</style>
+      ` }} />
       <Navbar />
       <main style={{ background:'#0d1117', minHeight:'100vh', overflowX:'hidden', color:'#e2e8f0' }}>
         {orderedSections.map(({ key }) => {

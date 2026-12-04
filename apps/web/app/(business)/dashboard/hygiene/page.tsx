@@ -2,6 +2,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 // Temperature types with UK-safe ranges (matches /api/hygiene/temperature).
 // pick: scroll-wheel range and a sensible default so logging is one scroll.
@@ -348,7 +349,7 @@ export default function HygienePage() {
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         html,body{margin:0;padding:0}
         .wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
         .topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
@@ -359,7 +360,7 @@ export default function HygienePage() {
         .bottom::-webkit-scrollbar,.biz-bottom::-webkit-scrollbar{display:none}
         @media(max-width:700px){.sidebar{display:none}.main{padding:16px 14px 90px}.bottom{display:flex;justify-content:flex-start}}
         @media print{.topbar,.sidebar,.bottom,.no-print{display:none!important}.main{padding:0;max-width:100%}body{background:#fff}}
-      `}</style>
+      ` }} />
       <div className="wrap">
         <div className="topbar">
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>
@@ -728,13 +729,7 @@ export default function HygienePage() {
             )}
           </div>
         </div>
-        <nav className="bottom">
-          {NAV.map(n => (
-            <a key={n.href} href={n.href} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:2, textDecoration:'none', color: n.active ? '#f97316' : '#9ca3af', fontSize:10, fontWeight:600, minWidth:56, flexShrink:0, padding:'2px 4px', scrollSnapAlign:'start' }}>
-              <span style={{ fontSize:20 }}>{n.icon}</span>{n.label}
-            </a>
-          ))}
-        </nav>
+        <MobileNav activeHref="/dashboard/hygiene" />
       </div>
     </>
   )

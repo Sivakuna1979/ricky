@@ -407,7 +407,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
       </div>
 
       {/* ── Map ── */}
-      <style>{MAP_CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: MAP_CSS }} />
       <div className={`ft-map ${mapDark?'ft-map-dark':'ft-map-light'}`} style={{ position:'relative', borderRadius:18, overflow:'hidden', border:'1px solid rgba(255,255,255,0.1)', boxShadow:'0 12px 40px rgba(0,0,0,0.35)' }}>
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
         <div ref={mapElRef} className="ft-map-el" style={{ ['--ft-map-h' as any]: height, width:'100%' }} />
@@ -430,11 +430,11 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
           {/* On phones the logo/text/button row has no room: the text column
               collapsed to one word per line. Let the text drop under the logo
               when it gets tight and give the button its own full-width row. */}
-          <style>{`
+          <style dangerouslySetInnerHTML={{ __html: `
             .ft-biz-card{flex-wrap:wrap}
             .ft-biz-card .ft-biz-text{flex:1 1 150px!important}
             @media(max-width:520px){.ft-biz-card .ft-biz-cta{flex:1 0 100%!important;text-align:center}}
-          `}</style>
+          ` }} />
           {[...ftBizList]
             .sort((a: any, b: any) => {
               if (!distRef) return 0

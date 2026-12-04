@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { sortCategories } from '@/lib/categoryOrder'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 const CATEGORIES = ['Fish', 'Chips', 'Burgers', 'Chicken', 'Vegetarian', 'Sides', 'Extras', 'Drinks', 'Desserts', 'Specials', 'Mains', 'Starters']
 
@@ -178,7 +179,7 @@ function AIScanModal({ vanId, onClose, onImported }) {
                   <div key={i} style={{ width:10, height:10, borderRadius:'50%', background:'#f97316', animation:`pulse 1.2s ease-in-out ${i*0.4}s infinite` }} />
                 ))}
               </div>
-              <style>{`@keyframes pulse{0%,80%,100%{opacity:.3;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}`}</style>
+              <style dangerouslySetInnerHTML={{ __html: `@keyframes pulse{0%,80%,100%{opacity:.3;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}` }} />
             </div>
           )}
 
@@ -402,7 +403,7 @@ export default function MenuPage() {
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         html,body{margin:0;padding:0}
         .biz-wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
         .biz-topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
@@ -412,7 +413,7 @@ export default function MenuPage() {
         .biz-bottom{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;z-index:100;padding:8px 10px 18px;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:14px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
         .bottom::-webkit-scrollbar,.biz-bottom::-webkit-scrollbar{display:none}
         @media(max-width:700px){.biz-sidebar{display:none}.biz-main{padding:16px 14px 90px}.biz-bottom{display:flex;justify-content:flex-start}}
-      `}</style>
+      ` }} />
 
       <div className="biz-wrap">
         <div className="biz-topbar">
@@ -560,13 +561,7 @@ export default function MenuPage() {
           </div>
         </div>
 
-        <nav className="biz-bottom">
-          {NAV.map(n => (
-            <a key={n.href} href={n.href} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:2, textDecoration:'none', color: n.active ? '#f97316' : '#9ca3af', fontSize:10, fontWeight:600, minWidth:56, flexShrink:0, padding:'2px 4px', scrollSnapAlign:'start' }}>
-              <span style={{ fontSize:20 }}>{n.icon}</span>{n.label}
-            </a>
-          ))}
-        </nav>
+        <MobileNav activeHref="/dashboard/menu" />
       </div>
 
       {/* Add/Edit Modal */}

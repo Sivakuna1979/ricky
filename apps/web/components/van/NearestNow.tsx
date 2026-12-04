@@ -53,11 +53,11 @@ export function NearestNow() {
       </div>
       {/* Logo + text + button doesn't fit a very narrow screen: let the text
           wrap under the logo and the button take its own row there. */}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .ft-near-card{flex-wrap:wrap}
         .ft-near-card .ft-near-text{flex:1 1 110px!important}
         @media(max-width:340px){.ft-near-card .ft-near-cta{flex:1 0 100%!important;text-align:center}}
-      `}</style>
+      ` }} />
       {list.map((b: any) => (
         <a key={b.slug} href={`/van/${b.slug}`} className="ft-near-card"
           style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(249,115,22,0.12)', border: '1px solid rgba(249,115,22,0.4)', borderRadius: 16, padding: '12px 14px', marginBottom: 8, textDecoration: 'none', color: '#fff' }}>

@@ -46,7 +46,7 @@ export default async function AdminDashboardPage() {
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         html,body{margin:0;padding:0}
         .adm-wrap{display:flex;flex-direction:column;min-height:100vh;background:#070b14;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
         /* sidebar visible on desktop, hidden on mobile */
@@ -63,7 +63,7 @@ export default async function AdminDashboardPage() {
           .stat-grid{grid-template-columns:1fr}
           .adm-topbar-email{display:none}
         }
-      `}</style>
+      ` }} />
 
       <div className="adm-wrap">
         {/* Top bar */}

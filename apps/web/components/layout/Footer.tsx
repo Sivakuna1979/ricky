@@ -10,7 +10,7 @@ export function Footer() {
 
           {/* Brand — "span 2" forces a second column even when a narrow phone
               only fits one, overflowing the screen; take the full row there. */}
-          <style>{`@media(max-width:520px){.ft-footer-brand{grid-column:1/-1!important}}`}</style>
+          <style dangerouslySetInnerHTML={{ __html: `@media(max-width:520px){.ft-footer-brand{grid-column:1/-1!important}}` }} />
           <div className="ft-footer-brand" style={{ gridColumn: 'span 2' }}>
             <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 11, textDecoration: 'none', marginBottom: 20 }}>
               <div style={{ width: 40, height: 40, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #f97316 0%, #dc2626 100%)', boxShadow: '0 4px 14px rgba(249,115,22,0.4)' }}>

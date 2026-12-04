@@ -61,7 +61,7 @@ export default async function DriverPage({ searchParams }: { searchParams: { van
 
   return (
     <>
-      <style>{`html,body{margin:0;padding:0;background:#080c18}`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `html,body{margin:0;padding:0;background:#080c18}` }} />
       <DriverApp van={van} businessName={business.name} businessSlug={business.slug ?? null} />
     </>
   )

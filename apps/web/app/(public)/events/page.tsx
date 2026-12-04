@@ -43,14 +43,14 @@ function Stepper({ step }) {
           phone. On small screens the connectors flex and only the current
           step keeps its label (the others collapse to zero width, keeping
           their height so the circles stay level). */}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @media(max-width:480px){
           .ft-stepper .ft-step{flex:1 1 0;min-width:0}
           .ft-stepper .ft-step:last-child{flex:0 0 auto}
           .ft-stepper .ft-step-line{width:auto!important;flex:1 1 0;min-width:6px;margin-left:4px!important;margin-right:4px!important}
           .ft-stepper .ft-step-label:not(.ft-step-active){width:0;overflow:hidden}
         }
-      `}</style>
+      ` }} />
       {STEPS.map((s, i) => (
         <div key={s.n} className="ft-step" style={{ display: 'flex', alignItems: 'center' }}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
@@ -254,7 +254,7 @@ export default function EventsPage() {
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         *,*::before,*::after{box-sizing:border-box}
         body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
         .ev-type-card{transition:all .18s;cursor:pointer}
@@ -266,7 +266,7 @@ export default function EventsPage() {
         @media(max-width:380px){
           .ev-type-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
         }
-      `}</style>
+      ` }} />
       <Navbar />
       <main style={{ background: '#080c18', minHeight: '100vh' }}>
 

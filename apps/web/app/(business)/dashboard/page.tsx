@@ -6,6 +6,7 @@ import { FOODTAXI_MONTHLY_PRICE_GBP, FOODTAXI_PLAN_FEATURES } from '@/lib/subscr
 import { computeHasAccess, embeddedSubscription, getSubscriptionState, isSignupTrial, trialDaysRemaining } from '@/lib/subscriptionAccess'
 import { getFreshVanIds } from '@/lib/tracking/liveness'
 import { OperationsSummary } from '@/components/operations/OperationsSummary'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 const PLAN_FEATURES = FOODTAXI_PLAN_FEATURES
 
@@ -179,7 +180,7 @@ export default async function BusinessDashboardPage() {
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         html,body{margin:0;padding:0}
         .biz-wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
         .biz-topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
@@ -197,7 +198,7 @@ export default async function BusinessDashboardPage() {
           .stat-grid{grid-template-columns:1fr 1fr}
           .pub-site-link{display:none}
         }
-      `}</style>
+      ` }} />
 
       <div className="biz-wrap">
         {/* Top bar */}
@@ -423,14 +424,7 @@ export default async function BusinessDashboardPage() {
         </div>
 
         {/* Mobile bottom nav */}
-        <nav className="biz-bottom">
-          {NAV.map(n => (
-            <a key={n.href} href={n.href} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:2, textDecoration:'none', color: n.active ? '#f97316' : '#9ca3af', fontSize:10, fontWeight:600, minWidth:56, flexShrink:0, padding:'2px 4px', scrollSnapAlign:'start' }}>
-              <span style={{ fontSize:20 }}>{n.icon}</span>
-              {n.label}
-            </a>
-          ))}
-        </nav>
+        <MobileNav activeHref="/dashboard" />
       </div>
     </>
   )
