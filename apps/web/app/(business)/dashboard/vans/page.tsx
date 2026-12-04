@@ -175,7 +175,7 @@ export default function VansPage() {
         .wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
         .topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
         .sidebar{width:220px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;padding:16px 10px;min-height:calc(100vh - 56px)}
-        .main{flex:1;padding:24px;overflow-x:hidden;max-width:900px}
+        .main{flex:1;min-width:0;padding:24px;overflow-x:hidden;max-width:900px}
         .body{display:flex;flex:1}
         .bottom{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;z-index:100;padding:8px 10px 18px;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:14px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
         .bottom::-webkit-scrollbar,.biz-bottom::-webkit-scrollbar{display:none}
@@ -222,10 +222,10 @@ export default function VansPage() {
               <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
                 {vans.map(van => (
                   <div key={van.id} style={{ background:'#fff', borderRadius:12, boxShadow:'0 1px 3px rgba(0,0,0,0.07)', overflow:'hidden' }}>
-                    <div style={{ padding:'16px 20px', display:'flex', alignItems:'center', gap:14 }}>
+                    <div style={{ padding:'16px 20px', display:'flex', flexWrap:'wrap', alignItems:'center', gap:14 }}>
                       <div style={{ width:12, height:12, borderRadius:'50%', background: (van.tracking_status === 'live' && freshVanIds.has(van.id)) ? '#10b981' : '#d1d5db', flexShrink:0 }} />
-                      <div style={{ flex:1 }}>
-                        <div style={{ fontWeight:700, fontSize:15, color:'#111' }}>{van.name || 'Unnamed Van'}</div>
+                      <div style={{ flex:'1 1 130px', minWidth:0 }}>
+                        <div style={{ fontWeight:700, fontSize:15, color:'#111', overflowWrap:'anywhere' }}>{van.name || 'Unnamed Van'}</div>
                         <div style={{ fontSize:12, color:'#888', marginTop:2 }}>{van.van_type || 'Van'} · {(van.tracking_status === 'live' && freshVanIds.has(van.id)) ? '🟢 Live' : '⚫ Offline'}</div>
                       </div>
                       <button onClick={() => openDesign(van)} style={{ padding:'7px 14px', borderRadius:8, border:'none', cursor:'pointer', fontSize:13, fontWeight:700,

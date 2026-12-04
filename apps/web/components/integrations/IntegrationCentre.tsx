@@ -92,8 +92,8 @@ export function IntegrationCentre() {
   return (
     <div>
       <Card title="Customer card payments — Stripe Terminal" subtitle="Approved by the owner after reviewing the provider decision report. No FoodTaxi commission is taken — the full charge (minus Stripe's own processing fee) goes to the business's own account.">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #f3f4f6' }}>
-          <div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 12px', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #f3f4f6' }}>
+          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
             <b>Stripe Terminal</b>
             {stripeConnection?.last_error && <div style={{ fontSize: 12, color: '#dc2626' }}>{stripeConnection.last_error}</div>}
             {!stripeConnection && <div style={{ fontSize: 12, color: '#6b7280' }}>Not connected yet — connect to start taking real card payments at the till.</div>}
@@ -160,8 +160,8 @@ export function IntegrationCentre() {
         {['XERO', 'QUICKBOOKS'].map((provider) => {
           const conn = accountingByProvider[provider]
           return (
-            <div key={provider} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #f3f4f6' }}>
-              <div>
+            <div key={provider} style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 12px', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #f3f4f6' }}>
+              <div style={{ flex: '1 1 120px', minWidth: 0 }}>
                 <b>{provider === 'XERO' ? 'Xero' : 'QuickBooks'}</b>
                 {conn?.external_org_name && <div style={{ fontSize: 12, color: '#6b7280' }}>{conn.external_org_name}</div>}
                 {conn?.last_error && <div style={{ fontSize: 12, color: '#dc2626' }}>{conn.last_error}</div>}

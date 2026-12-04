@@ -194,7 +194,7 @@ export function FoodTaxiAI() {
           value={input} onChange={e => setInput(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') send() }}
           placeholder="Ask about your business…"
-          style={{ flex: 1, padding: '10px 14px', borderRadius: 20, border: '1px solid #e5e7eb', fontSize: 14, outline: 'none' }}
+          style={{ flex: 1, minWidth: 0, padding: '10px 14px', borderRadius: 20, border: '1px solid #e5e7eb', fontSize: 16, outline: 'none' }}
         />
         <button onClick={() => send()} disabled={loading || !input.trim()} style={{ width: 40, height: 40, borderRadius: 20, border: 'none', background: '#f97316', color: '#fff', fontSize: 16, cursor: 'pointer', flexShrink: 0, opacity: loading || !input.trim() ? 0.5 : 1 }}>➤</button>
       </div>

@@ -477,11 +477,11 @@ export default function PosPage() {
         .wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
         .topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
         .sidebar{width:200px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;padding:16px 10px;min-height:calc(100vh - 56px)}
-        .main{flex:1;padding:20px;display:flex;gap:20px;align-items:flex-start}
+        .main{flex:1;min-width:0;padding:20px;display:flex;gap:20px;align-items:flex-start}
         .body{display:flex;flex:1}
         .bottom{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;z-index:100;padding:8px 10px 18px;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:14px}
         .bottom::-webkit-scrollbar{display:none}
-        @media(max-width:800px){.sidebar{display:none}.main{padding:12px;padding-bottom:90px;flex-direction:column}.bottom{display:flex;justify-content:flex-start}}
+        @media(max-width:800px){.sidebar{display:none}.main{padding:12px;padding-bottom:90px;flex-direction:column}.pos-cart{width:100%!important;position:static!important}.bottom{display:flex;justify-content:flex-start}}
       `}</style>
       <div className="wrap">
         <div className="topbar">
@@ -660,7 +660,7 @@ export default function PosPage() {
                 </div>
 
                 {/* ── Cart / checkout ── */}
-                <div style={{ width: 340, flexShrink: 0, background: '#fff', borderRadius: 14, padding: 18, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', position: 'sticky', top: 76 }}>
+                <div className="pos-cart" style={{ width: 340, maxWidth: '100%', boxSizing: 'border-box', flexShrink: 0, background: '#fff', borderRadius: 14, padding: 18, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', position: 'sticky', top: 76 }}>
                   {lastSale ? (
                     <div style={{ textAlign: 'center', padding: '20px 0' }}>
                       <div style={{ fontSize: 40, marginBottom: 10 }}>{lastSale.offline ? '📴' : '🍳'}</div>

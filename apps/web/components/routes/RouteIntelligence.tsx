@@ -39,7 +39,7 @@ export function RouteIntelligence({ vans }: { vans: { id: string; name: string }
             {vans.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
           </select>
         </div>
-        <div style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginLeft: 'auto' }}>
           {TABS.map(t => (
             <button key={t.key} onClick={() => setTab(t.key)} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #e5e7eb', background: tab === t.key ? '#fff7ed' : '#fff', color: tab === t.key ? '#f97316' : '#555', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>{t.label}</button>
           ))}
