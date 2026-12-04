@@ -1,0 +1,19 @@
+{
+  "name": "FoodTaxi Driver",
+  "short_name": "FT Driver",
+  "description": "Send your van's live position to FoodTaxi and tick off today's stops.",
+  "id": "/dashboard/driver",
+  "start_url": "/dashboard/driver?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#080c18",
+  "theme_color": "#080c18",
+  "lang": "en-GB",
+  "dir": "ltr",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -111,7 +111,10 @@ export default function LoginPage() {
     // /admin's own middleware gate is the actual authorization boundary
     // regardless of what this redirects to.
     const { data: profileRow } = await supabase.from('users').select('role').eq('auth_id', data.user.id).maybeSingle()
-    const redirect = profileRow?.role === 'super_admin' ? '/admin' : '/dashboard'
+    // Signing in from the Driver screen's Home Screen icon returns there.
+    // Only this one fixed path is honoured — never an arbitrary address.
+    const wantsDriver = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('next') === '/dashboard/driver'
+    const redirect = wantsDriver ? '/dashboard/driver' : profileRow?.role === 'super_admin' ? '/admin' : '/dashboard'
     dbg.step         = 'redirecting'
     dbg.finalRedirect = redirect
     setDebug({ ...dbg })
