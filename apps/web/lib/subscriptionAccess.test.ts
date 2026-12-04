@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { computeHasAccess, embeddedSubscription, trialDaysRemaining, type SubscriptionState } from '@/lib/subscriptionAccess'
+import { computeHasAccess, embeddedSubscription, isSignupTrial, signupTrialExpired, trialDaysRemaining, type SubscriptionState } from '@/lib/subscriptionAccess'
 
 describe('embeddedSubscription', () => {
   const row: SubscriptionState = { status: 'active', trial_ends_at: null, current_period_end: null, grandfathered: false }
@@ -32,11 +32,54 @@ describe('computeHasAccess', () => {
     expect(computeHasAccess(null)).toBe(false)
   })
 
-  it('grants access for trialing and active, in that order of likelihood', () => {
-    const trialing: SubscriptionState = { status: 'trialing', trial_ends_at: null, current_period_end: null, grandfathered: false }
+  const NOW = new Date('2026-12-04T12:00:00Z').getTime()
+  const inDays = (n: number) => new Date(NOW + n * 86400000).toISOString()
+
+  it('grants access to an active subscription', () => {
     const active: SubscriptionState = { status: 'active', trial_ends_at: null, current_period_end: null, grandfathered: false }
-    expect(computeHasAccess(trialing)).toBe(true)
-    expect(computeHasAccess(active)).toBe(true)
+    expect(computeHasAccess(active, NOW)).toBe(true)
+  })
+
+  it('grants access during a sign-up trial (no card yet) that has not ended', () => {
+    const sub: SubscriptionState = { status: 'trialing', trial_ends_at: inDays(13), current_period_end: null, grandfathered: false, stripe_subscription_id: null }
+    expect(computeHasAccess(sub, NOW)).toBe(true)
+    expect(isSignupTrial(sub)).toBe(true)
+    expect(signupTrialExpired(sub, NOW)).toBe(false)
+  })
+
+  it('ENDS a sign-up trial on its end date — the free trial must not run for ever', () => {
+    const ended: SubscriptionState = { status: 'trialing', trial_ends_at: inDays(-1), current_period_end: null, grandfathered: false, stripe_subscription_id: null }
+    expect(computeHasAccess(ended, NOW)).toBe(false)
+    expect(signupTrialExpired(ended, NOW)).toBe(true)
+    const exactly: SubscriptionState = { ...ended!, trial_ends_at: new Date(NOW).toISOString() }
+    expect(computeHasAccess(exactly, NOW)).toBe(false)
+    const oneSecondLeft: SubscriptionState = { ...ended!, trial_ends_at: new Date(NOW + 1000).toISOString() }
+    expect(computeHasAccess(oneSecondLeft, NOW)).toBe(true)
+  })
+
+  it('denies a "trialing" row with no end date and no Stripe subscription (an abandoned checkout must not be free access)', () => {
+    const sub: SubscriptionState = { status: 'trialing', trial_ends_at: null, current_period_end: null, grandfathered: false, stripe_subscription_id: null }
+    expect(computeHasAccess(sub, NOW)).toBe(false)
+  })
+
+  it('trusts Stripe for a trial with a card on file, even a moment after its end date (Stripe changes the status itself)', () => {
+    const sub: SubscriptionState = { status: 'trialing', trial_ends_at: inDays(-0.01), current_period_end: null, grandfathered: false, stripe_subscription_id: 'sub_123' }
+    expect(computeHasAccess(sub, NOW)).toBe(true)
+    expect(isSignupTrial(sub)).toBe(false)
+    expect(signupTrialExpired(sub, NOW)).toBe(false)
+  })
+
+  it('still ends by date when a caller did not load the Stripe id', () => {
+    const live: SubscriptionState = { status: 'trialing', trial_ends_at: inDays(2), current_period_end: null, grandfathered: false }
+    const over: SubscriptionState = { status: 'trialing', trial_ends_at: inDays(-2), current_period_end: null, grandfathered: false }
+    expect(computeHasAccess(live, NOW)).toBe(true)
+    expect(computeHasAccess(over, NOW)).toBe(false)
+  })
+
+  it('a grandfathered business is never treated as an expired trial', () => {
+    const sub: SubscriptionState = { status: 'trialing', trial_ends_at: inDays(-100), current_period_end: null, grandfathered: true }
+    expect(computeHasAccess(sub, NOW)).toBe(true)
+    expect(signupTrialExpired(sub, NOW)).toBe(false)
   })
 
   it('denies access for every non-granting status', () => {
@@ -85,8 +128,8 @@ describe('trialDaysRemaining', () => {
     expect(trialDaysRemaining('2026-06-15T18:00:00.000Z')).toBe(1)
   })
 
-  it('counts a full 3-day trial correctly (the actual FOODTAXI_TRIAL_DAYS value)', () => {
-    expect(trialDaysRemaining('2026-06-18T12:00:00.000Z')).toBe(3)
+  it('counts a full 14-day trial correctly (the actual FOODTAXI_TRIAL_DAYS value)', () => {
+    expect(trialDaysRemaining('2026-06-29T12:00:00.000Z')).toBe(14)
   })
 
   it('handles a far-future trial_ends_at without overflow', () => {

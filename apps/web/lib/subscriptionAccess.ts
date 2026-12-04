@@ -10,20 +10,22 @@
 // tier system — but callers pass a business id, not a plan, so a future
 // plan/feature system can be layered in here without touching call sites.
 
-const ACCESS_GRANTING_STATUSES = ['trialing', 'active']
-
 export type SubscriptionState = {
   status: string | null
   trial_ends_at: string | null
   current_period_end: string | null
   grandfathered: boolean
+  // Present once the business has put a card in through Stripe.
+  stripe_subscription_id?: string | null
 } | null
+
+const SUBSCRIPTION_FIELDS = 'status, trial_ends_at, current_period_end, grandfathered, stripe_subscription_id'
 
 export async function getSubscriptionState(supabase: any, businessId: string): Promise<SubscriptionState> {
   if (!businessId) return null
   const { data } = await supabase
     .from('subscriptions')
-    .select('status, trial_ends_at, current_period_end, grandfathered')
+    .select(SUBSCRIPTION_FIELDS)
     .eq('business_id', businessId)
     .maybeSingle()
   return data ?? null
@@ -39,10 +41,32 @@ export function embeddedSubscription(raw: any): SubscriptionState {
   return raw ?? null
 }
 
-export function computeHasAccess(sub: SubscriptionState): boolean {
+// A sign-up trial: the free trial every new business gets without giving a
+// card. Stripe knows nothing about it, so nothing ever changes its status —
+// only its end date can end it.
+export function isSignupTrial(sub: SubscriptionState): boolean {
+  return !!sub && !sub.grandfathered && sub.status === 'trialing' && !sub.stripe_subscription_id
+}
+
+export function signupTrialExpired(sub: SubscriptionState, now: number = Date.now()): boolean {
+  if (!isSignupTrial(sub)) return false
+  if (!sub!.trial_ends_at) return true
+  return new Date(sub!.trial_ends_at).getTime() <= now
+}
+
+// Who may use the business dashboard:
+//  - a grandfathered business, always;
+//  - a business Stripe reports as active;
+//  - a trial run by Stripe (card on file) — Stripe ends it by changing the status;
+//  - a sign-up trial, until its end date. This date check is what makes the
+//    free trial actually end: before it, a 'trialing' row granted access for
+//    ever and no new customer was ever asked to pay.
+export function computeHasAccess(sub: SubscriptionState, now: number = Date.now()): boolean {
   if (!sub) return false
   if (sub.grandfathered) return true
-  return ACCESS_GRANTING_STATUSES.includes(sub.status)
+  if (sub.status === 'active') return true
+  if (sub.status === 'trialing') return !signupTrialExpired(sub, now)
+  return false
 }
 
 export async function hasActiveFoodTaxiAccess(supabase: any, businessId: string): Promise<boolean> {

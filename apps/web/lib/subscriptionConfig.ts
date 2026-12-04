@@ -3,7 +3,7 @@
 // intentionally only one plan — see docs/FOODTAXI-TECHNICAL-BASELINE.md §5.
 export const FOODTAXI_PLAN_NAME = 'FoodTaxi Business'
 export const FOODTAXI_MONTHLY_PRICE_GBP = 19.99
-export const FOODTAXI_TRIAL_DAYS = 3
+export const FOODTAXI_TRIAL_DAYS = 14
 
 // What the plan includes and how its price is written, wherever it is shown
 // (homepage, dashboard, admin). Shown prices must come from here: the homepage

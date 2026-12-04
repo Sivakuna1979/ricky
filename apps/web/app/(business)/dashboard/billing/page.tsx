@@ -2,7 +2,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { FOODTAXI_MONTHLY_PRICE_GBP, FOODTAXI_TRIAL_DAYS } from '@/lib/subscriptionConfig'
-import { computeHasAccess, trialDaysRemaining, embeddedSubscription } from '@/lib/subscriptionAccess'
+import { computeHasAccess, trialDaysRemaining, embeddedSubscription, isSignupTrial, signupTrialExpired } from '@/lib/subscriptionAccess'
 import { StartSubscriptionButton, ManageSubscriptionButton } from '@/components/billing/SubscriptionActions'
 
 export const dynamic = 'force-dynamic'
@@ -54,6 +54,9 @@ export default async function BillingPage({ searchParams }: { searchParams: { ex
   const status = sub?.status ?? null
   const hasAccess = computeHasAccess(sub)
   const isTrialing = status === 'trialing' && !sub?.grandfathered
+  // The free trial from sign-up, before any card has been added.
+  const onSignupTrial = isSignupTrial(sub) && hasAccess
+  const trialOver = signupTrialExpired(sub)
   const daysRemaining = isTrialing ? trialDaysRemaining(sub?.trial_ends_at) : 0
   const trialEnd = sub?.trial_ends_at ? new Date(sub.trial_ends_at) : null
   const periodEnd = sub?.current_period_end ? new Date(sub.current_period_end) : null
@@ -136,7 +139,9 @@ export default async function BillingPage({ searchParams }: { searchParams: { ex
 
             {searchParams?.expired === '1' && !hasAccess && (
               <div style={{ background:'#fee2e2', border:'1px solid #fca5a5', borderRadius:12, padding:'14px 18px', marginBottom:20, color:'#991b1b', fontSize:13, fontWeight:600 }}>
-                Your FoodTaxi subscription has ended, so the business dashboard is limited to this billing page for now. Reactivate below to get back to full access — nothing about your business, vans, menu, or order history has been touched.
+                {trialOver
+                  ? 'Your free trial has ended, so the dashboard is limited to this page for now. Add a card below to carry on — nothing about your business, vans, menu or order history has been touched.'
+                  : 'Your FoodTaxi subscription has ended, so the business dashboard is limited to this billing page for now. Reactivate below to get back to full access — nothing about your business, vans, menu, or order history has been touched.'}
               </div>
             )}
             {searchParams?.subscribed === '1' && (
@@ -150,11 +155,16 @@ export default async function BillingPage({ searchParams }: { searchParams: { ex
               <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:12 }}>
                 <div>
                   <div style={{ fontSize:24, fontWeight:800, color:'#111' }}>£{FOODTAXI_MONTHLY_PRICE_GBP.toFixed(2)}<span style={{ fontSize:14, fontWeight:500, color:'#888' }}>/month</span></div>
-                  <div style={{ fontSize:13, color:'#888', marginTop:4 }}>First {FOODTAXI_TRIAL_DAYS} days free</div>
+                  <div style={{ fontSize:13, color:'#888', marginTop:4 }}>First {FOODTAXI_TRIAL_DAYS} days free · no card needed to start</div>
                   {sub?.grandfathered && (
                     <div style={{ fontSize:12, color:'#6366f1', marginTop:6, fontWeight:600 }}>This account was active before FoodTaxi billing launched, so access continues as normal until you choose to subscribe.</div>
                   )}
-                  {isTrialing && trialEnd && (
+                  {trialOver && (
+                    <div style={{ fontSize:13, color:'#991b1b', marginTop:6, fontWeight:600 }}>
+                      Your free trial ended{trialEnd ? ` on ${trialEnd.toLocaleDateString('en-GB')}` : ''}
+                    </div>
+                  )}
+                  {isTrialing && !trialOver && trialEnd && (
                     <div style={{ fontSize:13, color:'#b45309', marginTop:6, fontWeight:600 }}>
                       FoodTaxi Free Trial — {daysRemaining} day{daysRemaining === 1 ? '' : 's'} remaining (ends {trialEnd.toLocaleDateString('en-GB')})
                     </div>
@@ -165,7 +175,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { ex
                 </div>
                 {status && (
                   <div style={{ padding:'8px 20px', borderRadius:10, background: statusBg[status] ?? '#eef2ff', color: statusColor[status] ?? '#3730a3', fontWeight:700, fontSize:13 }}>
-                    {statusLabel[status] ?? status}
+                    {trialOver ? 'Trial ended' : (statusLabel[status] ?? status)}
                   </div>
                 )}
               </div>
@@ -177,17 +187,30 @@ export default async function BillingPage({ searchParams }: { searchParams: { ex
               </div>
             )}
 
+            {/* On the free trial, no card yet: adding one never shortens or restarts the trial. */}
+            {onSignupTrial && !isStaffViewer && (
+              <div style={{ background:'linear-gradient(135deg,#f97316,#dc2626)', borderRadius:14, padding:'24px', color:'#fff', marginBottom:20 }}>
+                <div style={{ fontWeight:800, fontSize:18, marginBottom:8 }}>Add your card to keep FoodTaxi after your trial</div>
+                <p style={{ fontSize:14, color:'rgba(255,255,255,0.85)', margin:'0 0 16px', lineHeight:1.6 }}>
+                  Nothing is charged during your free trial{trialEnd ? `, which runs to ${trialEnd.toLocaleDateString('en-GB')}` : ''}. After that it is £{FOODTAXI_MONTHLY_PRICE_GBP.toFixed(2)}/month, billed through Stripe. Cancel any time.
+                </p>
+                <StartSubscriptionButton label="Add card" />
+              </div>
+            )}
+
             {!hasAccess && !isStaffViewer && (
               <div style={{ background:'linear-gradient(135deg,#f97316,#dc2626)', borderRadius:14, padding:'24px', color:'#fff', marginBottom:20 }}>
                 <div style={{ fontWeight:800, fontSize:18, marginBottom:8 }}>
-                  {sub ? 'Reactivate your FoodTaxi subscription' : 'Start your free trial'}
+                  {trialOver ? 'Your free trial has ended' : sub ? 'Reactivate your FoodTaxi subscription' : 'Start your free trial'}
                 </div>
                 <p style={{ fontSize:14, color:'rgba(255,255,255,0.85)', margin:'0 0 16px', lineHeight:1.6 }}>
-                  {sub
+                  {trialOver
+                    ? `Add a card to carry on: £${FOODTAXI_MONTHLY_PRICE_GBP.toFixed(2)}/month, first payment today, cancel any time. Your menu, schedule, customers and public page are all still here.`
+                    : sub
                     ? `£${FOODTAXI_MONTHLY_PRICE_GBP.toFixed(2)}/month, billed through Stripe. Your business data is untouched — this just restores dashboard access.`
                     : `${FOODTAXI_TRIAL_DAYS} days free, then £${FOODTAXI_MONTHLY_PRICE_GBP.toFixed(2)}/month. Cancel any time.`}
                 </p>
-                <StartSubscriptionButton label={sub ? 'Reactivate Subscription' : 'Start Free Trial'} />
+                <StartSubscriptionButton label={trialOver ? `Subscribe — £${FOODTAXI_MONTHLY_PRICE_GBP.toFixed(2)}/month` : sub ? 'Reactivate Subscription' : 'Start Free Trial'} />
               </div>
             )}
 

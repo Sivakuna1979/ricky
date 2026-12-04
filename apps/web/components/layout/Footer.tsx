@@ -22,7 +22,7 @@ export function Footer() {
               </div>
             </Link>
             <p style={{ fontSize: 14, lineHeight: 1.7, color: 'rgba(255,255,255,0.4)', maxWidth: 320, marginBottom: 28 }}>
-              The UK's leading platform for mobile food businesses. Track live vans, order online, and manage your entire food business from one dashboard.
+              A UK platform for mobile food businesses. Track live vans, order online, and manage your entire food business from one dashboard.
             </p>
 
             {/* Social */}

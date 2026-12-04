@@ -29,17 +29,14 @@ const CATEGORIES = [
   { label: 'Catering',     emoji: '🚚', type: 'catering_trailer', bg: '#e0e7ff', border: '#a5b4fc', glow: '#6366f1', textColor: '#4338ca', tag: ''          },
 ]
 
-const VANS = [
-  { name: "Smith's Fish & Chips", type: 'Fish & Chips', area: 'Manchester City Centre', distance: '0.4 mi', arrival: '5 min',    status: 'Open',    rating: '4.9', reviews: 128, emoji: '🐟', bg: '#0d1f35', glow: '#3b82f6', dot: '#4ade80', dotBg: 'rgba(16,185,129,0.15)',  dotBorder: 'rgba(74,222,128,0.3)'  },
-  { name: 'Blue Sky Burgers',     type: 'Burger Van',   area: 'Salford Quays',          distance: '0.8 mi', arrival: '12 min',   status: 'Open',    rating: '4.8', reviews: 94,  emoji: '🍔', bg: '#1f0f05', glow: '#f97316', dot: '#4ade80', dotBg: 'rgba(16,185,129,0.15)',  dotBorder: 'rgba(74,222,128,0.3)'  },
-  { name: 'Bella Italia Street',  type: 'Pizza Van',    area: 'Didsbury',               distance: '1.2 mi', arrival: '12:45',    status: 'Arriving',rating: '4.7', reviews: 67,  emoji: '🍕', bg: '#1e0707', glow: '#ef4444', dot: '#fbbf24', dotBg: 'rgba(234,179,8,0.15)',   dotBorder: 'rgba(251,191,36,0.3)'  },
-]
-
+// What FoodTaxi does — statements that are true today, not usage figures.
+// (This strip used to show invented totals for vans, orders and customers.
+// Only put a number here if it is read from real data.)
 const STATS = [
-  { value: '2,400+', label: 'Active Vans',           icon: '🚐', color: '#60a5fa' },
-  { value: '18,500', label: 'Orders Today',          icon: '📦', color: '#fb923c' },
-  { value: '180K+',  label: 'Customers Served',      icon: '👥', color: '#34d399' },
-  { value: '1,200+', label: 'Businesses Registered', icon: '🏪', color: '#a78bfa' },
+  { value: 'Live',  label: 'GPS van tracking',          icon: '📍', color: '#60a5fa' },
+  { value: 'Order', label: 'Ahead and skip the queue',  icon: '🛒', color: '#fb923c' },
+  { value: 'QR',    label: 'Menus on every van',        icon: '📱', color: '#34d399' },
+  { value: `${FOODTAXI_TRIAL_DAYS}-day`, label: 'Free trial for food businesses', icon: '🎁', color: '#a78bfa' },
 ]
 
 const HOW = [
@@ -50,12 +47,6 @@ const HOW = [
 
 const PRICING = [
   { name: FOODTAXI_PLAN_NAME, price: FOODTAXI_MONTHLY_PRICE_LABEL, period: '/month', highlight: true, badge: '', glow: '#3b82f6', bg: '#07111f', features: FOODTAXI_PLAN_FEATURES },
-]
-
-const TESTIMONIALS = [
-  { name: 'Dave Thornton',  biz: "Dave's Fish Bar, Manchester",         text: 'FoodTaxi has completely transformed my business. Online orders are up 340% and customers love tracking my van in real time.',  rating: 5, emoji: '🐟' },
-  { name: 'Sarah Mitchell', biz: 'Blue Sky Burgers, Salford',           text: 'The hygiene management tools alone are worth every penny. Everything is digital now — no more paper checklists.',              rating: 5, emoji: '🍔' },
-  { name: 'Raj Patel',      biz: 'Spice Route Street Food, Birmingham', text: 'Set up took 10 minutes. Within a week I had 50 new regular customers finding me through the app.',                              rating: 5, emoji: '🥙' },
 ]
 
 // ─── section renderers ─────────────────────────────────────────────────────
@@ -72,7 +63,7 @@ function SectionHero() {
         return <div key={e} className="ft-float" style={{ position:'absolute', fontSize:'2rem', opacity:.3, pointerEvents:'none', animationDelay:`${i*1.1}s`, ...pos }}>{e}</div>
       })}
       <div style={{ position:'relative', maxWidth:860, width:'100%', margin:'0 auto', textAlign:'center' }}>
-        <div className="ft-pill-live"><span className="ft-dot" /><span>247 vans live near you right now</span></div>
+        <div className="ft-pill-live"><span className="ft-dot" /><span>Live van tracking · order ahead</span></div>
         <h1 style={{ fontSize:'clamp(2.5rem,7vw,5.2rem)', fontWeight:900, lineHeight:1.03, letterSpacing:'-0.035em', margin:'0 0 28px', color:'#fff' }}>
           Find &amp; Order From<br /><span className="ft-shimmer">Mobile Food Vans</span><br />Near You
         </h1>
@@ -82,7 +73,7 @@ function SectionHero() {
         <VanSearchBar />
         <NearestNow />
         <div style={{ marginTop:48, display:'flex', flexWrap:'wrap', alignItems:'center', justifyContent:'center', gap:24 }}>
-          {[['⭐','4.9 / 5 Rating','#fbbf24'],['🚐','2,400+ Vans','#60a5fa'],['📦','Free to Use','#34d399']].map(([icon,text,color]) => (
+          {[['📍','Live GPS tracking','#fbbf24'],['🛒','Order ahead','#60a5fa'],['📦','Free for customers','#34d399']].map(([icon,text,color]) => (
             <div key={text as string} style={{ display:'flex', alignItems:'center', gap:8 }}>
               <span style={{ fontSize:'1.1rem' }}>{icon}</span>
               <span style={{ fontSize:14, fontWeight:600, color: color as string }}>{text}</span>
@@ -136,52 +127,11 @@ function SectionCategories() {
   )
 }
 
+// "Vans Out Today" used to list three made-up vans with made-up ratings.
+// Real vans are shown by the map and by SectionPopular (read from the
+// database). The key stays registered so a saved homepage layout still works.
 function SectionVansLive() {
-  return (
-    <section style={{ padding:'88px 20px', background:'#161b22' }}>
-      <div style={{ maxWidth:1280, margin:'0 auto' }}>
-        <div style={{ display:'flex', alignItems:'flex-end', justifyContent:'space-between', marginBottom:40, flexWrap:'wrap', gap:16 }}>
-          <div>
-            <p style={{ fontSize:11, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.12em', color:'#f97316', marginBottom:8 }}>Real-time</p>
-            <h2 style={{ fontSize:'clamp(1.8rem,4vw,2.5rem)', fontWeight:800, color:'#e2e8f0', letterSpacing:'-0.025em', margin:0 }}>Vans Out Today</h2>
-          </div>
-          <Link href="/search" style={{ padding:'11px 24px', borderRadius:12, fontSize:14, background:'transparent', color:'#f97316', border:'2px solid #f97316', fontWeight:700, textDecoration:'none', display:'inline-block' }}>See all vans →</Link>
-        </div>
-        <div className="ft-van-grid">
-          {VANS.map(v => (
-            <div key={v.name} className="ft-card" style={{ borderRadius:22, overflow:'hidden', background:'#0d1117', border:`1px solid ${v.glow}30`, boxShadow:`0 8px 40px ${v.glow}18` }}>
-              <div style={{ height:158, position:'relative', display:'flex', alignItems:'center', justifyContent:'center', background:`linear-gradient(135deg,${v.glow}18 0%,${v.glow}30 100%)` }}>
-                <span style={{ fontSize:'4.2rem', filter:'drop-shadow(0 8px 16px rgba(0,0,0,.5))' }}>{v.emoji}</span>
-                <div style={{ position:'absolute', top:14, left:14 }}>
-                  <span style={{ display:'inline-flex', alignItems:'center', gap:6, padding:'5px 13px', borderRadius:20, fontSize:12, fontWeight:700, background:'rgba(13,17,23,0.85)', color:v.dot==='#4ade80'?'#4ade80':'#fbbf24', border:`1px solid ${v.dot}55` }}>
-                    <span style={{ width:7, height:7, borderRadius:'50%', background:v.dot, display:'inline-block' }} />{v.status}
-                  </span>
-                </div>
-                <div style={{ position:'absolute', top:14, right:14, background:'rgba(13,17,23,0.85)', backdropFilter:'blur(8px)', borderRadius:9, padding:'4px 10px', fontSize:12, fontWeight:700, color:'#fbbf24' }}>⭐ {v.rating} ({v.reviews})</div>
-              </div>
-              <div style={{ padding:'20px 20px 22px' }}>
-                <p style={{ fontSize:11, fontWeight:700, color:v.glow, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:4 }}>{v.type}</p>
-                <h3 style={{ fontSize:'1.1rem', fontWeight:700, color:'#e2e8f0', margin:'0 0 8px' }}>{v.name}</h3>
-                <p style={{ fontSize:13, color:'rgba(255,255,255,0.38)', margin:'0 0 18px', display:'flex', alignItems:'center', gap:5 }}><span>📍</span>{v.area}</p>
-                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:18 }}>
-                  {[['📏','Distance',v.distance],['⏱️','Arrival',v.arrival]].map(([icon,label,val]) => (
-                    <div key={label as string} style={{ background:'#161b22', borderRadius:10, padding:'10px 12px', border:'1px solid rgba(255,255,255,0.08)' }}>
-                      <div style={{ fontSize:11, color:'rgba(255,255,255,0.3)', marginBottom:3 }}>{icon} {label}</div>
-                      <div style={{ fontSize:14, fontWeight:700, color:'#e2e8f0' }}>{val}</div>
-                    </div>
-                  ))}
-                </div>
-                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
-                  <Link href="/search" style={{ padding:'12px', borderRadius:11, fontSize:13, background:'#161b22', color:'rgba(255,255,255,0.6)', border:'1px solid rgba(255,255,255,0.1)', fontWeight:600, textDecoration:'none', textAlign:'center', display:'block' }}>🗺️ Track</Link>
-                  <Link href="/search" style={{ padding:'12px', borderRadius:11, fontSize:13, background:`linear-gradient(135deg,${v.glow},${v.glow}cc)`, color:'#fff', fontWeight:700, textDecoration:'none', textAlign:'center', display:'block' }}>🛒 Order</Link>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
+  return null
 }
 
 function SectionMap() {
@@ -281,32 +231,10 @@ function SectionPricing() {
   )
 }
 
+// Used to show three invented testimonials. It stays empty until there are
+// real, attributable quotes from real customers — never write them in.
 function SectionTestimonials() {
-  return (
-    <section style={{ padding:'88px 20px', background:'#0d1117', borderTop:'1px solid rgba(255,255,255,0.06)' }}>
-      <div style={{ maxWidth:1100, margin:'0 auto' }}>
-        <div style={{ textAlign:'center', marginBottom:56 }}>
-          <p style={{ fontSize:11, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.12em', color:'#f97316', marginBottom:10 }}>What they say</p>
-          <h2 style={{ fontSize:'clamp(1.8rem,4vw,2.8rem)', fontWeight:800, color:'#e2e8f0', letterSpacing:'-0.025em', margin:0 }}>Loved by Van Owners</h2>
-        </div>
-        <div className="ft-test-grid">
-          {TESTIMONIALS.map(t => (
-            <div key={t.name} className="ft-card" style={{ borderRadius:24, padding:'32px', background:'#161b22', border:'1px solid rgba(255,255,255,0.08)', boxShadow:'0 4px 20px rgba(0,0,0,0.2)' }}>
-              <div style={{ display:'flex', gap:3, marginBottom:20 }}>{[0,1,2,3,4].map(i=><span key={i} style={{ color:'#f59e0b', fontSize:16 }}>★</span>)}</div>
-              <p style={{ fontSize:15, color:'rgba(255,255,255,0.55)', lineHeight:1.75, marginBottom:24, fontStyle:'italic' }}>"{t.text}"</p>
-              <div style={{ display:'flex', alignItems:'center', gap:14 }}>
-                <div style={{ width:46, height:46, borderRadius:'50%', background:'rgba(251,191,36,0.12)', border:'2px solid rgba(251,191,36,0.3)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'1.5rem', flexShrink:0 }}>{t.emoji}</div>
-                <div>
-                  <div style={{ fontSize:14, fontWeight:700, color:'#e2e8f0' }}>{t.name}</div>
-                  <div style={{ fontSize:12, color:'rgba(255,255,255,0.32)', marginTop:3 }}>{t.biz}</div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
+  return null
 }
 
 function SectionEvents() {
@@ -345,7 +273,7 @@ function SectionEvents() {
           <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
             {[
               ['✅', 'Free to enquire — no payment upfront'],
-              ['🚐', 'Access to 2,400+ vetted food vans across the UK'],
+              ['🚐', 'Food vans and caterers matched to your event'],
               ['📋', 'Custom menus for any dietary requirement'],
               ['📍', 'Live GPS tracking on your event day'],
               ['24h', 'Response within 24 hours of your request'],
@@ -390,7 +318,7 @@ function SectionCTA() {
       <div style={{ position:'relative', maxWidth:720, margin:'0 auto', textAlign:'center' }}>
         <div style={{ display:'inline-flex', alignItems:'center', gap:8, borderRadius:9999, padding:'7px 18px', fontSize:13, fontWeight:600, marginBottom:32, background:'rgba(249,115,22,.1)', border:'1px solid rgba(249,115,22,.28)', color:'#fb923c' }}>🚀 {FOODTAXI_TRIAL_DAYS}-day free trial — no credit card required</div>
         <h2 style={{ fontSize:'clamp(2rem,6vw,3.5rem)', fontWeight:900, color:'#fff', margin:'0 0 20px', lineHeight:1.08, letterSpacing:'-0.03em' }}>Ready to Grow Your<br />Mobile Food Business?</h2>
-        <p style={{ fontSize:'1.1rem', color:'rgba(255,255,255,.5)', lineHeight:1.75, maxWidth:540, margin:'0 auto 48px' }}>Join 1,200+ mobile food businesses already using FoodTaxi to get more customers, streamline orders, and manage their entire operation.</p>
+        <p style={{ fontSize:'1.1rem', color:'rgba(255,255,255,.5)', lineHeight:1.75, maxWidth:540, margin:'0 auto 48px' }}>Put your van on the map, take orders ahead and run the whole operation from your phone.</p>
         <div style={{ display:'flex', flexWrap:'wrap', gap:16, justifyContent:'center' }}>
           <Link href="/register/business" className="ft-btn-primary" style={{ padding:'16px 36px', borderRadius:14, fontSize:'1rem', boxShadow:'0 0 50px rgba(249,115,22,.35)', letterSpacing:'-0.01em' }}>Start Free Trial →</Link>
           <Link href="/search" className="ft-btn-ghost" style={{ padding:'16px 36px', borderRadius:14, fontSize:'1rem' }}>Browse Vans</Link>

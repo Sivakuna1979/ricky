@@ -1,7 +1,9 @@
 // @ts-nocheck
 // ============================================================================
 // ✅ PHASE B — FoodTaxi Business subscription checkout. Starts (or resumes)
-// the £19.99/month subscription with a 3-day free trial via Stripe Checkout.
+// the £19.99/month subscription via Stripe Checkout. The free trial itself
+// starts at sign-up with no card; this is where the card is added. The rules
+// for what free time (if any) Stripe then gives live in lib/subscriptionCheckout.ts.
 // Business → FoodTaxi → Stripe, same "simple mode" pattern as the working
 // £29.99 event booking fee flow (app/api/events/pay/route.ts) — no Connect.
 //
@@ -12,6 +14,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { FOODTAXI_TRIAL_DAYS, STRIPE_FOODTAXI_MONTHLY_PRICE_ID } from '@/lib/subscriptionConfig'
+import { checkoutTrial, hasLiveStripeSubscription } from '@/lib/subscriptionCheckout'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? '', { apiVersion: '2024-06-20' })
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://food-taxi.vercel.app'
@@ -44,12 +47,12 @@ export async function POST(req: NextRequest) {
       .from('subscription_plans').select('id').eq('name', 'FoodTaxi Business').maybeSingle()
 
     const { data: existingSub } = await admin
-      .from('subscriptions').select('id, status, grandfathered, stripe_customer_id, stripe_subscription_id').eq('business_id', business.id).maybeSingle()
+      .from('subscriptions').select('id, status, grandfathered, trial_ends_at, stripe_customer_id, stripe_subscription_id').eq('business_id', business.id).maybeSingle()
 
-    // A grandfathered business's status is a leftover value, not a real
-    // Stripe subscription — it must still be able to start real billing.
-    const hasRealActiveSubscription = !existingSub?.grandfathered && (existingSub?.status === 'active' || existingSub?.status === 'trialing')
-    if (hasRealActiveSubscription) {
+    // Only a subscription Stripe is already running blocks a new checkout. A
+    // sign-up trial (no card yet) or a grandfathered business has none, and
+    // must be able to add a card.
+    if (hasLiveStripeSubscription(existingSub)) {
       return NextResponse.json({ error: 'A FoodTaxi subscription is already active for this business.' }, { status: 409 })
     }
 
@@ -64,15 +67,15 @@ export async function POST(req: NextRequest) {
       await admin.from('businesses').update({ stripe_customer_id: customerId }).eq('id', business.id)
     }
 
-    // Never grant a second free trial via Checkout if this customer has
-    // already had a FoodTaxi subscription before (cancelled and resubscribing).
-    const hasHadSubscriptionBefore = !!existingSub?.stripe_subscription_id
+    // Carry on the sign-up trial to its existing end date; never restart it,
+    // stack a second one, or give a returning customer another.
+    const trial = checkoutTrial(existingSub, FOODTAXI_TRIAL_DAYS)
 
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
       customer: customerId,
       line_items: [{ price: STRIPE_FOODTAXI_MONTHLY_PRICE_ID, quantity: 1 }],
-      subscription_data: hasHadSubscriptionBefore ? undefined : { trial_period_days: FOODTAXI_TRIAL_DAYS },
+      subscription_data: trial,
       metadata: { business_id: business.id, kind: 'foodtaxi_business_subscription' },
       success_url: `${APP_URL}/dashboard/billing?subscribed=1`,
       cancel_url: `${APP_URL}/dashboard/billing?subscribed=0`,
@@ -85,10 +88,12 @@ export async function POST(req: NextRequest) {
     // if duplicate rows already existed live).
     if (plan) {
       if (existingSub?.id) {
-        // Starting real Checkout — even for a previously-grandfathered
-        // business — means real Stripe status now governs access from here
-        // on (the webhook sets the real status once Checkout completes).
-        await admin.from('subscriptions').update({ plan_id: plan.id, stripe_customer_id: customerId, grandfathered: false }).eq('id', existingSub.id)
+        // Only link the Stripe customer here. Opening the payment page must
+        // not change access: a grandfathered business that backs out keeps
+        // its access, and a sign-up trial keeps its end date. The webhook
+        // takes over (and ends "grandfathered") once Stripe really has a
+        // subscription — see subscriptionRowFromStripe.
+        await admin.from('subscriptions').update({ plan_id: plan.id, stripe_customer_id: customerId }).eq('id', existingSub.id)
       } else {
         await admin.from('subscriptions').insert({ business_id: business.id, plan_id: plan.id, stripe_customer_id: customerId, grandfathered: false })
       }
