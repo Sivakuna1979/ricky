@@ -39,7 +39,7 @@ export function DashboardShell({ businessName, activeHref, title, subtitle, chil
 }) {
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         html,body{margin:0;padding:0}
         .biz-wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
         .biz-topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
@@ -55,7 +55,7 @@ export function DashboardShell({ businessName, activeHref, title, subtitle, chil
           .biz-bottom{display:flex;justify-content:flex-start}
           .pub-site-link{display:none}
         }
-      `}</style>
+      ` }} />
       <div className="biz-wrap">
         <div className="biz-topbar">
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>

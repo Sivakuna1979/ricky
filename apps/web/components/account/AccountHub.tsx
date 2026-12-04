@@ -172,8 +172,8 @@ export default function AccountHub({ name, email }: { name: string; email: strin
                 </div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                   <a href={`/receipt/${o.id}`} style={{ fontSize: 12, color: 'rgba(255,255,255,.5)', textDecoration: 'none', border: '1px solid rgba(255,255,255,.15)', borderRadius: 8, padding: '5px 10px' }}>Receipt</a>
-                  {o.vans?.slug && (
-                    <a href={`/van/${o.vans.slug}?reorder=${o.id}`} style={{ fontSize: 12, color: '#f97316', textDecoration: 'none', border: '1px solid rgba(249,115,22,.35)', borderRadius: 8, padding: '5px 10px', fontWeight: 700 }}>↻ Reorder</a>
+                  {o.vans?.businesses?.slug && (
+                    <a href={`/van/${o.vans.businesses.slug}?reorder=${o.id}`} style={{ fontSize: 12, color: '#f97316', textDecoration: 'none', border: '1px solid rgba(249,115,22,.35)', borderRadius: 8, padding: '5px 10px', fontWeight: 700 }}>↻ Reorder</a>
                   )}
                   {o.status === 'collected' && (
                     <a href={`/feedback/${o.id}`} style={{ fontSize: 12, color: '#fbbf24', textDecoration: 'none', border: '1px solid rgba(251,191,36,.35)', borderRadius: 8, padding: '5px 10px' }}>⭐ Feedback</a>
@@ -192,7 +192,7 @@ export default function AccountHub({ name, email }: { name: string; email: strin
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {favVans?.map((f: any) => (
                   <div key={f.van_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.08)', borderRadius: 12, padding: '10px 14px' }}>
-                    <a href={`/van/${f.vans?.slug}`} style={{ color: '#fff', textDecoration: 'none', fontWeight: 700, fontSize: 14 }}>{f.vans?.name}</a>
+                    <a href={`/van/${f.vans?.businesses?.slug ?? f.vans?.slug}`} style={{ color: '#fff', textDecoration: 'none', fontWeight: 700, fontSize: 14 }}>{f.vans?.name}</a>
                     <button onClick={() => removeFavourite('vans', 'van_id', f.van_id)} aria-label={`Remove ${f.vans?.name} from favourites`} style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: 13 }}>Remove</button>
                   </div>
                 ))}

@@ -348,7 +348,7 @@ export default function HygienePage() {
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         html,body{margin:0;padding:0}
         .wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
         .topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
@@ -359,7 +359,7 @@ export default function HygienePage() {
         .bottom::-webkit-scrollbar,.biz-bottom::-webkit-scrollbar{display:none}
         @media(max-width:700px){.sidebar{display:none}.main{padding:16px 14px 90px}.bottom{display:flex;justify-content:flex-start}}
         @media print{.topbar,.sidebar,.bottom,.no-print{display:none!important}.main{padding:0;max-width:100%}body{background:#fff}}
-      `}</style>
+      ` }} />
       <div className="wrap">
         <div className="topbar">
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>

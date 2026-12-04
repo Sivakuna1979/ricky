@@ -6,10 +6,10 @@ import { useRouter } from 'next/navigation'
 import { VAN_TYPES } from '@/lib/utils/constants'
 import { MY_LOCATION_LABEL, isLocationPlaceholder, parseLatLng } from '@/lib/search/coords'
 
-export function VanSearchBar({ initialPostcode = '', initialLat, initialLng }: { initialPostcode?: string; initialLat?: number; initialLng?: number }) {
+export function VanSearchBar({ initialPostcode = '', initialLat, initialLng, initialType = '' }: { initialPostcode?: string; initialLat?: number; initialLng?: number; initialType?: string }) {
   const router = useRouter()
   const [postcode, setPostcode] = useState(initialPostcode)
-  const [type, setType] = useState('')
+  const [type, setType] = useState(initialType)
   const [locating, setLocating] = useState(false)
   const [locError, setLocError] = useState('')
   // The device position behind a "use my location" search, and the text the

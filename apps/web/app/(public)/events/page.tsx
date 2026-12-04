@@ -254,7 +254,7 @@ export default function EventsPage() {
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         *,*::before,*::after{box-sizing:border-box}
         body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
         .ev-type-card{transition:all .18s;cursor:pointer}
@@ -266,7 +266,7 @@ export default function EventsPage() {
         @media(max-width:380px){
           .ev-type-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
         }
-      `}</style>
+      ` }} />
       <Navbar />
       <main style={{ background: '#080c18', minHeight: '100vh' }}>
 

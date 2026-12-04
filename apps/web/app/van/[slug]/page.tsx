@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { Suspense } from 'react'
 import { headers } from 'next/headers'
+import { notFound } from 'next/navigation'
 import VanProfileClient from '@/components/van/VanProfileClient'
 
 // J64 — SEO/share metadata for the public van page. Server component so
@@ -19,7 +20,9 @@ async function getBusinessForMetadata(slug: string) {
     })
     if (!res.ok) return null
     const data = await res.json()
-    return Array.isArray(data) ? data[0] : null
+    // false = the lookup worked and there is no such business (a real 404);
+    // null = the lookup itself failed, so let the page try anyway.
+    return Array.isArray(data) ? (data[0] ?? false) : null
   } catch {
     return null
   }
@@ -78,6 +81,7 @@ function buildJsonLd(business: any, slug: string) {
 
 export default async function VanProfilePage({ params }: { params: { slug: string } }) {
   const business = await getBusinessForMetadata(params.slug)
+  if (business === false) notFound()
   const jsonLd = buildJsonLd(business, params.slug)
   return (
     <Suspense fallback={null}>

@@ -77,13 +77,13 @@ export default function MenuBoardPage() {
   return (
     <div style={{ background: '#0a0a14', minHeight: '100vh', color: '#fff', fontFamily: '-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif', display: 'flex', flexDirection: 'column' }}>
       {/* Header — branding, kept readable over decorative colour (J26) */}
-      <div style={{ background: `linear-gradient(135deg,${primary},${secondary})`, padding: '28px 48px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+      <div style={{ background: `linear-gradient(135deg,${primary},${secondary})`, padding: 'clamp(18px, 4vw, 28px) clamp(14px, 5vw, 48px)', display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
           {brand?.logo ? (
             <img src={brand.logo} alt="" style={{ width: 64, height: 64, borderRadius: 16, objectFit: 'cover', border: '2px solid rgba(255,255,255,.5)' }} />
           ) : null}
           <div>
-            <div style={{ fontSize: 34, fontWeight: 900, color: '#fff', letterSpacing: -0.5 }}>{business.name}</div>
+            <div style={{ fontSize: 'clamp(24px, 6vw, 34px)', fontWeight: 900, color: '#fff', letterSpacing: -0.5, overflowWrap: 'anywhere' }}>{business.name}</div>
             {(business.city) && <div style={{ fontSize: 15, color: 'rgba(255,255,255,.85)', marginTop: 2 }}>{business.city}</div>}
           </div>
         </div>
@@ -97,7 +97,7 @@ export default function MenuBoardPage() {
 
       {/* Deals strip */}
       {deals?.length > 0 && (
-        <div style={{ display: 'flex', gap: 16, padding: '20px 48px', background: 'rgba(255,255,255,.03)', overflowX: 'auto' }}>
+        <div style={{ display: 'flex', gap: 16, padding: '20px clamp(14px, 5vw, 48px)', background: 'rgba(255,255,255,.03)', overflowX: 'auto' }}>
           {deals.map((d: any) => (
             <div key={d.id} style={{ background: `${primary}22`, border: `2px solid ${primary}`, borderRadius: 16, padding: '14px 24px', flexShrink: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 800, color: primary, textTransform: 'uppercase', letterSpacing: 1 }}>🔥 Deal</div>
@@ -109,7 +109,7 @@ export default function MenuBoardPage() {
       )}
 
       {/* Menu grid — large, readable, accessibility-first (J26) */}
-      <div style={{ flex: 1, padding: '32px 48px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 32 }}>
+      <div style={{ flex: 1, padding: 'clamp(16px, 4vw, 32px) clamp(14px, 5vw, 48px)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))', gap: 32 }}>
         {sortedCats.length === 0 && (
           <div style={{ fontSize: 22, color: 'rgba(255,255,255,.4)' }}>Menu coming soon</div>
         )}
@@ -119,7 +119,7 @@ export default function MenuBoardPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {byCategory[cat]?.map((item: any) => (
                 <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-                  <div style={{ minWidth: 0 }}>
+                  <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                     <div style={{ fontSize: 19, fontWeight: 700, color: '#fff' }}>{item.name}</div>
                     {item.description && <div style={{ fontSize: 14, color: 'rgba(255,255,255,.5)', marginTop: 2 }}>{item.description}</div>}
                   </div>
@@ -131,7 +131,7 @@ export default function MenuBoardPage() {
         ))}
       </div>
 
-      <div style={{ padding: '14px 48px', textAlign: 'center', fontSize: 12, color: 'rgba(255,255,255,.3)', borderTop: '1px solid rgba(255,255,255,.06)' }}>
+      <div style={{ padding: '14px clamp(14px, 5vw, 48px)', textAlign: 'center', fontSize: 12, color: 'rgba(255,255,255,.3)', borderTop: '1px solid rgba(255,255,255,.06)' }}>
         Prices and availability update live · Powered by FoodTaxi{lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}
       </div>
     </div>

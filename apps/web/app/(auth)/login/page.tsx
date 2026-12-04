@@ -5,8 +5,6 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 
-// Bump on every login change so we can confirm the live deploy.
-const BUILD_TAG = 'login-v12 · 2026-06-13'
 
 export default function LoginPage() {
   const [email, setEmail]       = useState('')
@@ -111,10 +109,16 @@ export default function LoginPage() {
     // /admin's own middleware gate is the actual authorization boundary
     // regardless of what this redirects to.
     const { data: profileRow } = await supabase.from('users').select('role').eq('auth_id', data.user.id).maybeSingle()
-    // Signing in from the Driver screen's Home Screen icon returns there.
-    // Only this one fixed path is honoured — never an arbitrary address.
-    const wantsDriver = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('next') === '/dashboard/driver'
-    const redirect = wantsDriver ? '/dashboard/driver' : profileRow?.role === 'super_admin' ? '/admin' : '/dashboard'
+    // Honour ?next= (e.g. the Driver icon, or a customer who tapped ❤️ on a
+    // van page) — only same-site paths, never another site ("//x", "/\\x").
+    const rawNext = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('next') : null
+    const safeNext = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.startsWith('/\\') ? rawNext : null
+    // Customers have no business: send them to their account, not to the
+    // business dashboard (which bounces them to "Register Your Food Business").
+    const role = profileRow?.role
+    const redirect = role === 'super_admin' ? (safeNext ?? '/admin')
+      : role === 'customer' ? (safeNext && !safeNext.startsWith('/dashboard') ? safeNext : '/account')
+      : (safeNext ?? '/dashboard')
     dbg.step         = 'redirecting'
     dbg.finalRedirect = redirect
     setDebug({ ...dbg })
@@ -244,9 +248,6 @@ export default function LoginPage() {
           <Link href="/register/business" style={{ color: '#fbbf24', textDecoration: 'none', fontWeight: 600 }}>Register your business →</Link>
         </p>
 
-        <p style={{ textAlign: 'center', marginTop: 14, fontSize: 10, color: 'rgba(255,255,255,.25)', letterSpacing: '0.05em' }}>
-          {BUILD_TAG}
-        </p>
       </div>
     </div>
   )

@@ -62,7 +62,7 @@ export default function EditVanPage({ params }: { params: { id: string } }) {
 
   return (
     <>
-      <style>{`html,body{margin:0;padding:0;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `html,body{margin:0;padding:0;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}` }} />
       <div style={{ minHeight:'100vh', background:'#f5f6fa' }}>
         <div style={{ background:'#fff', borderBottom:'1px solid #e5e7eb', height:56, display:'flex', alignItems:'center', justifyContent:'space-between', gap:10, padding:'0 20px', position:'sticky', top:0, zIndex:100, boxShadow:'0 1px 3px rgba(0,0,0,0.06)' }}>
           <div style={{ display:'flex', alignItems:'center', gap:10, minWidth:0 }}>

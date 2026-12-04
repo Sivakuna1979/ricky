@@ -96,6 +96,23 @@ export async function GET(req: NextRequest) {
     } catch {}
   }
 
+  // The admin's research notes ride along in `notes` ("| Source: https://…",
+  // "placeholder — confirm with organiser"). Van owners see only the
+  // description part, plus a plain "date to be confirmed" flag.
+  opportunities = opportunities.map((o: any) => {
+    if (!o.notes) return o
+    const raw = String(o.notes)
+    const unconfirmed = /\b(TBC|placeholder|to be confirmed|confirm with (the )?organiser)\b/i.test(raw)
+    const kept = raw.split('|').map((part: string) => part.trim())
+      .filter((part: string) => part && !/^sources?:/i.test(part))
+      .join(' ')
+      .split(/(?<=[.!?])\s+/)
+      .filter((sentence: string) => !/\b(placeholder|confirm with (the )?organiser|TBC)\b|https?:\/\//i.test(sentence))
+      .join(' ')
+      .trim()
+    return { ...o, notes: kept || null, date_unconfirmed: unconfirmed }
+  })
+
   return NextResponse.json({ opportunities })
 }
 
