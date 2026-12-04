@@ -57,9 +57,19 @@ User pasted flyer copy (hardwired tracker, live road list, SMS alerts, AI chat, 
 - Proximity SMS alerts — this is Step 7 in the original plan (push notifications first, after Steps 2–6), left in its place.
 - 24/7 AI customer chat — new scope, real ongoing AI-API cost per customer message, needs its own cost/scope plan before building.
 
+**6. Fixes from phone testing on 2026-12-04**
+
+- **Password reset works from any browser/device.** Reset emails used the PKCE flow, whose link only works in the browser that requested it; phone mail apps open links elsewhere, so every reset failed ("PKCE code verifier not found"). Requests now go through a non-PKCE client (`lib/supabase/recovery.ts`) and `/reset-password` sets the session from the link itself. The super-admin "send reset email" action had the same flaw and is fixed the same way. Tested in a browser against a simulated auth server; a real end-to-end reset on the live site is still to be confirmed by the owner.
+- **Homepage no longer overflows on phones** (events section never stacked; footer too wide on narrow screens). Checked at 390px, 320px and 260px.
+- **Van 45 routes.** Mon/Tue/Wed were already on the live site and are correct. Thu/Fri/Sat (26 stops) are written as a single SQL insert given to the owner to paste into the Supabase SQL Editor — **not yet run** as of this update.
+- **Other Vercel projects on this repo** (`ricky-research`, `evidentia-research`, `youtube-automation`) failed a build and emailed the owner on every push. Owner confirmed they are not in use yet, so automatic preview builds were switched off on those three (`previewDeploymentsDisabled`). Their live sites are untouched. **Turn this back on when work on any of them starts.** They still build on pushes to `main`, so `main` is now synced only at milestones, not on every change — it is currently behind the working branch.
+
 ---
 
 ## Open items
+- `main` is behind the working branch (see item 6); sync it at the next milestone.
+- Van 45 Thu–Sat routes: SQL paste still to be run by the owner.
+- Re-enable preview builds on `ricky-research` / `evidentia-research` / `youtube-automation` when they are next worked on.
 - Vercel production branch still wrong (see item 1) — needs you on a desktop browser to fix properly.
 - Once that's fixed, remove the `preview` scope stopgap from the 9 env vars (item 1b).
 - `ai_usage_log` migration unapplied.
