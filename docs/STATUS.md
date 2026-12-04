@@ -138,7 +138,7 @@ User pasted flyer copy (hardwired tracker, live road list, SMS alerts, AI chat, 
 **NOT tested — be honest about this**: a real phone sending real GPS. The tracking-app formats were written from the apps' published formats; the map/route services (OpenStreetMap tiles, Nominatim, OSRM) cannot be reached from the build machine. Do not tell customers "live tracking" until one real round has been watched on the live site.
 
 **WAITING ON THE OWNER**
-1. Run `supabase/migrations/20240065_live_tracking_routes.sql` in Supabase (adds columns only, plus removes the public read access to the GPS history). Everything marked ⏳ is switched off until then; the rest works without it.
+1. ✅ **Done by the owner on 2026-12-04 (evening)** — Supabase reported "Success. No rows returned" for the corrected script. ~~Run `supabase/migrations/20240065_live_tracking_routes.sql` in Supabase~~ (adds columns only, plus removes the public read access to the GPS history). Everything marked ⏳ is switched off until then; the rest works without it.
 2. Install Traccar Client on the driver's phone and paste in the address from Dashboard → Tracking.
 3. Pin the stops (Dashboard → Tracking → Stop pins).
 4. Optional: set `TRACKING_INGEST_SECRET` in Vercel (otherwise the key is derived from the existing service key; changing either changes the private address).
@@ -148,8 +148,9 @@ User pasted flyer copy (hardwired tracker, live road list, SMS alerts, AI chat, 
 ---
 
 ## Open items
-- **Tracking**: owner to run migration `20240065`, set up Traccar Client, pin the stops, then do one real-phone test (see "Live GPS tracking & route map upgrade").
+- **Tracking**: migration `20240065` is run. Owner still to pin the stops, set up Traccar Client, then do one real-phone test (see "Live GPS tracking & route map upgrade").
 - Migration `20240064` (subscription lock-down + founding/referral fields) still not run.
+- Owner asked to run the read-only check listing which Phase C–N tables are missing from the live database (20240054 was; others may be).
 - `main` is behind the working branch (see item 6); sync it at the next milestone.
 - Stripe checkout: price id corrected, but a real "Start Free Trial" run through Stripe is still to be tested.
 - Re-enable builds on `ricky-research` / `evidentia-research` / `youtube-automation` when they are next worked on (clear the Ignored Build Step and re-enable preview deployments — see item 7).
