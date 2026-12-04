@@ -7,6 +7,7 @@ import { LiveRouteTracker } from '@/components/map/LiveRouteTracker'
 import { LiveStatusBadge } from '@/components/van/LiveStatusBadge'
 import { sortCategories } from '@/lib/categoryOrder'
 import { pushSupported, subscribeToVanArrival } from '@/lib/push/client'
+import { createClient as createBrowserSupabase } from '@/lib/supabase/client'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const TYPE_EMOJI: Record<string, string> = {
@@ -35,6 +36,15 @@ export default function VanProfileClient({ slug }: { slug: string }) {
   const [cart, setCart]           = useState<Record<string, number>>({})
   const [view, setView]           = useState<'menu'|'checkout'|'done'>('menu')
   const [form, setForm]           = useState({ name:'', phone:'', notes:'' })
+  // Signed-in customer: fill in their name so they don't type it every time.
+  useEffect(() => {
+    createBrowserSupabase().auth.getUser().then(({ data }) => {
+      const u = data?.user
+      const name = u?.user_metadata?.full_name
+      const phone = u?.user_metadata?.phone || u?.phone
+      if (name || phone) setForm(f => ({ ...f, name: f.name || name || '', phone: f.phone || phone || '' }))
+    }).catch(() => {})
+  }, [])
   const [pickupStop, setPickupStop] = useState<any>(null)
   const [pickupTime, setPickupTime] = useState('')
   const [pickupDayOffset, setPickupDayOffset] = useState(0) // 0=today, 1=tomorrow, ...
@@ -377,7 +387,7 @@ export default function VanProfileClient({ slug }: { slug: string }) {
       {placedOrderId && (
         <a href={`/order/${placedOrderId}`} style={{ width:'100%', maxWidth:340, display:'block', padding:'14px 20px', marginBottom:20, borderRadius:14, background:'#0d1427', border:'1px solid #1e2a45', color:'#fff', textDecoration:'none', textAlign:'center' }}>
           <div style={{ fontSize:14, fontWeight:800 }}>🚗 Check in when you're on your way</div>
-          <div style={{ fontSize:12, color:'#9ca3af', marginTop:3 }}>Orders take just 5-7 minutes — save this link, tap it as you're leaving</div>
+          <div style={{ fontSize:12, color:'#9ca3af', marginTop:3 }}>Save this link — tap it as you set off so the van can have your order ready</div>
         </a>
       )}
 
@@ -444,6 +454,11 @@ export default function VanProfileClient({ slug }: { slug: string }) {
             const [dh, dm] = stop.departure_time.split(':').map(Number)
             let cur = ah * 60 + am
             const end = dh * 60 + dm
+            // Today: never offer a time that has already gone (10 min to prepare).
+            if (pickupDayOffset === 0) {
+              const now = new Date(); const earliest = now.getHours() * 60 + now.getMinutes() + 10
+              while (cur < earliest) cur += 10
+            }
             while (cur <= end && slots.length < 12) {
               const h = Math.floor(cur / 60), m = cur % 60
               const label = `${h > 12 ? h - 12 : h === 0 ? 12 : h}:${m.toString().padStart(2,'0')}${h >= 12 ? 'pm' : 'am'}`
@@ -503,6 +518,14 @@ export default function VanProfileClient({ slug }: { slug: string }) {
                   )}
                   <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
                     {dayStops.map((stop: any) => {
+                      // A stop that has already finished today can't be picked.
+                      if (pickupDayOffset === 0 && genSlots(stop).length === 0) {
+                        return (
+                          <div key={stop.id} style={{ border:'1px solid #1e2a45', borderRadius:12, padding:'12px 14px', background:'#0d1427', color:'#4b5563', fontSize:13 }}>
+                            {stop.location_name} — finished for today
+                          </div>
+                        )
+                      }
                       const sel = pickupStop?.id === stop.id
                       const slots = sel ? genSlots(stop) : []
                       return (

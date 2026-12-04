@@ -30,7 +30,7 @@ export async function POST(req: NextRequest, { params }: { params: { vanId: stri
 
   const suffix = context === 'stop' ? `-S${contextId!.substring(0, 6).toUpperCase()}` : context === 'board' ? '-BOARD' : ''
   const code = `VT-${van.id.substring(0, 8).toUpperCase()}${suffix}`
-  const url = `${process.env.NEXT_PUBLIC_APP_URL}/qr/${code}`
+  const url = `${(process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.thefoodtaxi.com').replace(/\/+$/, '')}/qr/${code}`
 
   // Generate QR as base64 data URL
   const qrDataUrl = await QRCode.toDataURL(url, {

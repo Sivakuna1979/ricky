@@ -25,6 +25,10 @@ export default async function ReceiptPage({ params }: { params: { id: string } }
   const van = order.vans
   const bizName = van?.businesses?.name
   let paymentLabel = { card_online: 'Card (online)', cash_at_van: 'Cash', card_at_van: 'Card' }[order.payment_method] ?? order.payment_method
+  // Till (POS) sales and online card payments are paid up front; an online
+  // "cash/card at the van" order isn't paid until it's collected.
+  const isPos = order.source === 'pos'
+  const isPaid = isPos || order.payment_method === 'card_online' || order.status === 'collected' || order.cash_tendered != null
   const change = order.cash_tendered != null ? Number(order.cash_tendered) - Number(order.total) : null
 
   // L21 — a receipt only ever says "verified by <provider>" when a real
@@ -94,7 +98,7 @@ export default async function ReceiptPage({ params }: { params: { id: string } }
             <span>Total</span><span>£{Number(order.total).toFixed(2)}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#666' }}>
-            <span>Paid by</span><span>{paymentLabel}</span>
+            <span>{isPaid ? 'Paid by' : 'To pay'}</span><span>{isPaid ? paymentLabel : `${paymentLabel} on collection`}</span>
           </div>
           {order.cash_tendered != null && (
             <>
@@ -112,7 +116,7 @@ export default async function ReceiptPage({ params }: { params: { id: string } }
       </div>
 
       <div className="no-print" style={{ maxWidth: 380, margin: '16px auto 0' }}>
-        <ReceiptActions orderId={order.id} existingEmail={order.guest_email ?? ''} />
+        <ReceiptActions orderId={order.id} existingEmail={order.guest_email ?? ''} isPos={isPos} />
       </div>
     </div>
   )

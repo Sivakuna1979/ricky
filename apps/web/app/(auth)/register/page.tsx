@@ -50,6 +50,15 @@ export default function RegisterPage() {
       })
     }
 
+    // The account is confirmed by /api/auth/register, so sign straight in and
+    // go to the account (or back to the page that sent them here).
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
+    if (!signInError) {
+      const n = new URLSearchParams(window.location.search).get('next')
+      const dest = n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') && !n.startsWith('/dashboard') ? n : '/account'
+      window.location.replace(dest)
+      return
+    }
     setLoading(false)
     setDone(true)
   }
@@ -73,11 +82,10 @@ export default function RegisterPage() {
 
         {done ? (
           <div style={{ background:'rgba(16,185,129,.15)', border:'1px solid rgba(16,185,129,.4)', borderRadius:14, padding:'28px 24px', textAlign:'center' }}>
-            <div style={{ fontSize:44, marginBottom:12 }}>📧</div>
-            <div style={{ color:'#6ee7b7', fontWeight:700, fontSize:17, marginBottom:8 }}>Check your email!</div>
+            <div style={{ fontSize:44, marginBottom:12 }}>✅</div>
+            <div style={{ color:'#6ee7b7', fontWeight:700, fontSize:17, marginBottom:8 }}>Your account is ready</div>
             <div style={{ color:'rgba(255,255,255,.5)', fontSize:14, lineHeight:1.6, marginBottom:20 }}>
-              We sent a confirmation link to <strong style={{ color:'#fff' }}>{email}</strong>.<br />
-              Click the link to activate your account, then sign in.
+              Sign in with <strong style={{ color:'#fff' }}>{email}</strong> and the password you just chose.
             </div>
             <Link href="/login" style={{ display:'inline-block', padding:'11px 28px', borderRadius:50, background:'linear-gradient(135deg,#fbbf24,#f59e0b)', color:'#0a0a14', fontWeight:800, fontSize:14, textDecoration:'none' }}>
               Go to Sign In

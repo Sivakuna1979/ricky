@@ -301,7 +301,7 @@ export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', s
   if (!snap) {
     return (
       <div className="lrt-card" style={{ padding: 22, textAlign: 'center', color: '#9ca3af', fontSize: 14 }}>
-        <style>{CSS}</style>
+        <style dangerouslySetInnerHTML={{ __html: CSS }} />
         {loadError ? 'Tracking is not available right now. Please try again in a moment.' : 'Loading the route…'}
       </div>
     )
@@ -332,7 +332,7 @@ export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', s
 
   return (
     <div className="lrt">
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
 
       {/* Day selector */}
       <div className="lrt-days" role="tablist" aria-label="Choose a day">

@@ -178,3 +178,19 @@ User pasted flyer copy (hardwired tracker, live road list, SMS alerts, AI chat, 
 - `ANTHROPIC_API_KEY` not yet added as a GitHub Actions secret (the eval CI job no-ops without it).
 - Flyer copy still shouldn't claim: hardwired tracker, SMS "nearby" alerts, or AI chat — none of these are built yet (see item 5).
 - Steps 2–7 of the new priority plan not started (Step 7 — push-based "van approaching" alerts — is the closest match to the SMS flyer claim, once its turn comes).
+
+### 2026-12-05 — Customer walkthrough fixes (session 01QnokSm)
+Re-checked every customer-side finding against the latest main and the live site before fixing. Order tracking was already fixed (owner ran migration 20240066). Fixed in one batch:
+- **QR codes**: `/qr/<code>` (the URL printed on every generated QR) did not exist → 404. Added the route; scans now go to `/van/<business slug>` (board/stop context kept). `/api/qr/<code>` shares the same handler.
+- **Hydration errors (home, /events, dashboards)**: inline `<style>{`…`}</style>` blocks containing quotes were escaped differently on server and browser. All 22 now use `dangerouslySetInnerHTML` (static CSS only). Rule: never put CSS with quotes in `<style>{…}</style>`.
+- Home "Popular Vans" and VanCard link to the business slug (dead links gone); sitemap lists vans (bad `status=active` filter) and no double slashes in sitemap/robots.
+- `/search?type=pizza` now applies the type (dropdown, map pins and cards).
+- Menu board fits a 390px phone.
+- Past pickup times are no longer offered today, and the server refuses a time already passed.
+- Unknown `/van/<slug>` returns a real 404; `/api/orders/<bad id>` 404 not 500; feedback page says "couldn't find that order".
+- Order-status board shows new (pending/accepted) orders under Preparing (last 18h only).
+- Van-owner events page: admin research notes ("Source:", "placeholder") stripped in the API; dates readable.
+- Login honours `?next=`; build tag removed. Sign-up signs straight in. Account reorder/favourite links use the business slug. Receipts show "To pay on collection" when unpaid; "Back to Till" only on POS receipts.
+- Checkout pre-fills a signed-in customer's name. Removed the unsupported "5-7 minutes" and "200+ events catered" claims; "pay securely" → "pay at the van".
+- **Open (owner decision)**: the WhatsApp order button logs an order on the dashboard even if the customer never sends the message.
+- **Open (data)**: demo van is named "Demo Chippy Van" on one screen and "Demo Fish & Chips Van" on another (vans.name vs businesses.name).

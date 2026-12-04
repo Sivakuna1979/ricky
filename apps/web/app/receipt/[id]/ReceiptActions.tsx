@@ -2,7 +2,7 @@
 'use client'
 import { useState } from 'react'
 
-export function ReceiptActions({ orderId, existingEmail }: { orderId: string; existingEmail: string }) {
+export function ReceiptActions({ orderId, existingEmail, isPos = false }: { orderId: string; existingEmail: string; isPos?: boolean }) {
   const [email, setEmail] = useState(existingEmail)
   const [sending, setSending] = useState(false)
   const [msg, setMsg] = useState('')
@@ -54,7 +54,9 @@ export function ReceiptActions({ orderId, existingEmail }: { orderId: string; ex
       </div>
       {msg && <div style={{ marginTop: 8, fontSize: 12, fontWeight: 700, color: msg.startsWith('✅') || msg.startsWith('🔗') ? '#059669' : '#b45309' }}>{msg}</div>}
       <div style={{ textAlign: 'center', marginTop: 10 }}>
-        <a href="/dashboard/pos" style={{ fontSize: 12, color: '#888', textDecoration: 'none' }}>← Back to Till</a>
+        {isPos
+          ? <a href="/dashboard/pos" style={{ fontSize: 12, color: '#888', textDecoration: 'none' }}>← Back to Till</a>
+          : <a href={`/order/${orderId}`} style={{ fontSize: 12, color: '#888', textDecoration: 'none' }}>← Track this order</a>}
       </div>
     </div>
   )

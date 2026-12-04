@@ -7,7 +7,11 @@ import { isSuperAdmin } from '@/lib/isSuperAdmin'
 // status page (/order/[id]); the id itself (an unguessable UUID) is the only
 // credential, same trust model as the public receipt page. Deliberately
 // excludes guest_phone/guest_email — those aren't needed there.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+  // Not an order id at all (a mistyped or truncated link): plain "not found".
+  if (!UUID_RE.test(params.id)) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
   const admin = await createAdminClient()
   const { data: order, error } = await admin
     .from('orders')

@@ -1,13 +1,14 @@
 import { MetadataRoute } from 'next'
 
-const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://food-taxi.vercel.app'
+// NEXT_PUBLIC_APP_URL is set with a trailing slash, which gave "https://thefoodtaxi.com//search".
+const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.thefoodtaxi.com').replace(/\/+$/, '')
 
 async function getVanSlugs(): Promise<string[]> {
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
     if (!url || !key) return []
-    const res = await fetch(`${url}/rest/v1/businesses?select=slug&slug=not.is.null&status=eq.active`, {
+    const res = await fetch(`${url}/rest/v1/businesses?select=slug&slug=not.is.null&status=not.in.(suspended,rejected)`, {
       headers: { apikey: key, Authorization: `Bearer ${key}` },
     })
     if (!res.ok) return []

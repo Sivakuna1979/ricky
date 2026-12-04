@@ -14,7 +14,7 @@ export async function GET() {
 
   const { data: orders, error } = await admin
     .from('orders')
-    .select('id, order_number, status, total, created_at, van_id, vans(name, slug), order_items(name, quantity)')
+    .select('id, order_number, status, total, created_at, van_id, vans(name, slug, businesses(slug)), order_items(name, quantity)')
     .eq('customer_id', ctx.customer.id)
     .order('created_at', { ascending: false })
     .limit(50)

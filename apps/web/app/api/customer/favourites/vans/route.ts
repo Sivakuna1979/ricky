@@ -12,7 +12,7 @@ export async function GET() {
 
   const { data, error } = await admin
     .from('customer_favourite_vans')
-    .select('van_id, created_at, vans(id, name, slug, tracking_status, profile_image_url, businesses(name, city))')
+    .select('van_id, created_at, vans(id, name, slug, tracking_status, profile_image_url, businesses(name, city, slug))')
     .eq('customer_id', ctx.customer.id)
     .order('created_at', { ascending: false })
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })

@@ -119,7 +119,7 @@ export default function KitchenDisplayPage() {
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         html,body{margin:0;padding:0}
         .wrap{display:flex;flex-direction:column;min-height:100vh;background:#f0f1f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
         .topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
@@ -129,7 +129,7 @@ export default function KitchenDisplayPage() {
         .bottom{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;z-index:100;padding:8px 10px 18px;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:14px}
         .bottom::-webkit-scrollbar{display:none}
         @media(max-width:800px){.sidebar{display:none}.main{padding:12px;padding-bottom:90px}.bottom{display:flex;justify-content:flex-start}}
-      `}</style>
+      ` }} />
       <div className="wrap">
         <div className="topbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
