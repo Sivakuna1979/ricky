@@ -10,6 +10,9 @@ export type PublicStopStatus = 'completed' | 'current' | 'next' | 'upcoming' | '
 export type PublicStop = {
   n: number
   key: string
+  // The weekly-schedule row this stop comes from (van_schedule.id) — what an
+  // order is placed against. Null for a one-off stop added on the day.
+  scheduleId: string | null
   name: string
   village: string
   arrive: string | null
@@ -44,6 +47,7 @@ export function stopsFromSchedule(rows: any[]): PublicStop[] {
   return orderSchedule(rows).map((r, i) => ({
     n: i + 1,
     key: String(r.id ?? i),
+    scheduleId: r.id != null ? String(r.id) : null,
     name: String(r.location_name ?? ''),
     village: String(r.notes ?? '').trim(),
     arrive: r.arrival_time ?? null,
@@ -76,6 +80,7 @@ export function stopsFromSession(sessionStops: any[], scheduleRows: any[]): Publ
     return {
       n: i + 1,
       key: String(s.id ?? i),
+      scheduleId: s.van_schedule_id != null ? String(s.van_schedule_id) : null,
       name: String(s.location_name ?? ''),
       village: String(tpl?.notes ?? '').trim(),
       arrive: s.scheduled_arrival ?? null,

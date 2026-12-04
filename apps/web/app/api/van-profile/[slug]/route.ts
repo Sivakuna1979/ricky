@@ -2,6 +2,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getVanLiveStatus } from '@/lib/customer/liveStatus'
+import { londonNow } from '@/lib/tracking/londonTime'
+import { getSessionForDate } from '@/lib/routes/sessions'
+import { loadClosures } from '@/lib/closures/store'
+import { buildOrderingDays, liveStatusBySchedule } from '@/lib/ordering/orderingDays'
+
+// Closures and ordering availability must never be served from a cache.
+export const dynamic = 'force-dynamic'
 
 async function supabaseGet(path: string) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -61,7 +68,29 @@ export async function GET(_req: NextRequest, { params }: { params: { slug: strin
       } catch { /* live status is an enhancement — never break the page over it */ }
     }
 
-    return NextResponse.json({ business, vans, menuItems, schedule, liveStatus, deals })
+    // The next seven days as the order screen needs them: which dates the
+    // owner has closed, and whether each scheduled stop can take an order
+    // (lib/ordering). Computed here, in UK time, so the page never has to
+    // trust the phone's clock — and checked again at checkout regardless.
+    let ordering: any = null
+    if (vans[0]) {
+      try {
+        const admin = await createAdminClient()
+        const london = londonNow()
+        const [closures, session] = await Promise.all([
+          loadClosures(admin, vans[0].id),
+          getSessionForDate(admin, vans[0].id, london.date).catch(() => null),
+        ])
+        const days = buildOrderingDays({ van: vans[0], schedule, closures, london, liveByScheduleId: liveStatusBySchedule(session) })
+        ordering = { today: london.date, days }
+        // Closed today: never "Live Now", no "next stop", whatever the tracker says.
+        if (days[0]?.closure && liveStatus) {
+          liveStatus = { ...liveStatus, tradingStatus: 'CLOSED_TODAY', currentStop: null, nextStop: null, stopSource: 'none', routeStops: [] }
+        }
+      } catch { /* an enhancement — the page and ordering still work without it; checkout re-checks */ }
+    }
+
+    return NextResponse.json({ business, vans, menuItems, schedule, liveStatus, deals, ordering }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 })
   }

@@ -238,6 +238,7 @@ export default function SchedulePage() {
           </div>
           <div className="main">
             <h1 style={{ fontSize:22, fontWeight:800, margin:'0 0 4px', color:'#111' }}>Weekly Schedule</h1>
+            <a href="/dashboard/closures" style={{ display:'inline-block', margin:'6px 0 10px', padding:'8px 12px', borderRadius:10, background:'#fef2f2', border:'1px solid #fecaca', color:'#991b1b', fontSize:13, fontWeight:700, textDecoration:'none' }}>🔴 Not going out one day, or on holiday? Set a closure — it does not change this schedule →</a>
             <p style={{ color:'#888', fontSize:13, margin:'0 0 20px' }}>Set your regular weekly stops — customers see this on your menu page</p>
 
             {loading ? <div style={{ color:'#888' }}>Loading…</div> : !vans.length ? (

@@ -14,6 +14,7 @@ export const NAV_ITEMS = [
   { icon: '📋', label: 'Menu',       href: '/dashboard/menu' },
   { icon: '🤖', label: 'FoodTaxi AI', href: '/dashboard/ai' },
   { icon: '🧠', label: 'Memory',     href: '/dashboard/memory' },
+  { icon: '🔴', label: 'Closures',   href: '/dashboard/closures' },
   { icon: '🗺️', label: 'Routes',     href: '/dashboard/routes' },
   { icon: '📦', label: 'Stock',      href: '/dashboard/stock' },
   { icon: '🚚', label: 'Suppliers',  href: '/dashboard/suppliers' },

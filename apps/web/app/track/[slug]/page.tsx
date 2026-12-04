@@ -53,7 +53,7 @@ export default async function TrackPage({ params }: { params: { slug: string } }
             Menu &amp; order
           </Link>
         </header>
-        <LiveRouteTracker slug={business.slug} logoUrl={`/api/van-logo/${slug}`} startOpen />
+        <LiveRouteTracker slug={business.slug} logoUrl={`/api/van-logo/${slug}`} startOpen orderLinkBase={`/van/${business.slug}`} />
         <p style={{ fontSize: 11, color: '#4b5563', textAlign: 'center', margin: '18px 0 0' }}>
           Powered by <Link href="/" style={{ color: '#6b7280' }}>FoodTaxi</Link>
         </p>

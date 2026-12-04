@@ -15,6 +15,24 @@ const TYPE_EMOJI: Record<string, string> = {
   bakery:'🥖', fast_food:'🍟', other:'🍽️',
 }
 
+// 10-minute collection slots across a stop's window — always at least the
+// arrival time, so short stops (15–20 min) still offer a choice.
+function genSlots(stop: any): string[] {
+  const slots: string[] = []
+  const [ah, am] = String(stop.arrival_time ?? '').split(':').map(Number)
+  const [dh, dm] = String(stop.departure_time ?? stop.arrival_time ?? '').split(':').map(Number)
+  if (Number.isNaN(ah)) return slots
+  let cur = ah * 60 + (am || 0)
+  const end = Number.isNaN(dh) ? cur : dh * 60 + (dm || 0)
+  while (cur <= end && slots.length < 12) {
+    const h = Math.floor(cur / 60), m = cur % 60
+    slots.push(`${h > 12 ? h - 12 : h === 0 ? 12 : h}:${m.toString().padStart(2, '0')}${h >= 12 ? 'pm' : 'am'}`)
+    cur += 10
+  }
+  return slots
+}
+const longDay = (iso: string) => { try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${iso}T12:00:00Z`)) } catch { return iso } }
+
 function track(eventType: string, extra: any = {}) {
   try {
     fetch('/api/analytics/event', {
@@ -28,6 +46,7 @@ export default function VanProfileClient({ slug }: { slug: string }) {
   const searchParams = useSearchParams()
   const reorderOrderId = searchParams?.get('reorder') ?? null
   const qrStopId = searchParams?.get('stop') ?? null
+  const qrDate = searchParams?.get('date') ?? null
 
   const [data, setData]           = useState<any>(null)
   const [schedule, setSchedule]   = useState<any[]>([])
@@ -50,6 +69,8 @@ export default function VanProfileClient({ slug }: { slug: string }) {
   const [canShare, setCanShare] = useState(false)
   const [arrivalPushState, setArrivalPushState] = useState<'idle'|'working'|'on'|'unsupported'>('idle')
   const cartStartedRef = useRef(false)
+  const [liveSnap, setLiveSnap] = useState<any>(null)       // latest tracking snapshot (closures arrive here within seconds)
+  const [stopError, setStopError] = useState('')            // why the chosen stop cannot be ordered for, from the server
 
   useEffect(() => {
     setCanShare(typeof navigator !== 'undefined' && !!navigator.share)
@@ -64,23 +85,49 @@ export default function VanProfileClient({ slug }: { slug: string }) {
   }
 
   // Next 7 days: label + weekday index (0=Mon..6=Sun) + date string
-  const pickupDays = Array.from({ length: 7 }, (_, i) => {
+  const localDays = Array.from({ length: 7 }, (_, i) => {
     const d = new Date()
     d.setDate(d.getDate() + i)
     const dow = (d.getDay() + 6) % 7
     const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short' })
     const dateLabel = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
     const date = d.toISOString().slice(0, 10)
-    return { offset: i, dow, label, dateLabel, date }
+    return { offset: i, dow, label, dateLabel, date, closure: null, stops: {} }
   })
-  const selectedPickupDay = pickupDays[pickupDayOffset]
+  // The server's seven days (UK time, with closures and whether each stop can
+  // take an order) when it sent them; the phone's own calendar otherwise.
+  const pickupDays: any[] = data?.ordering?.days?.length === 7 ? data.ordering.days : localDays
+  const selectedPickupDay = pickupDays[pickupDayOffset] ?? pickupDays[0]
+
+  // Closed dates, as fresh as the tracker's last poll (a closure published
+  // while this page is open shows up here within seconds).
+  const liveClosed: Record<string, boolean> | null = liveSnap?.days ? Object.fromEntries(liveSnap.days.map((d: any) => [d.date, !!d.closed])) : null
+  const dayClosed = (d: any) => !!d && (liveClosed && d.date in liveClosed ? liveClosed[d.date] : !!d.closure)
+  // Can this stop take an order on this day? { can, label, message }
+  const stopState = (d: any, stop: any) => {
+    if (!d || !stop) return { can: false, label: 'Unavailable', message: '' }
+    if (dayClosed(d)) return { can: false, block: 'closed_day', label: 'Closed', message: `We are closed on ${longDay(d.date)}.` }
+    const live = liveSnap?.date === d.date ? liveSnap.stops?.find((s: any) => s.scheduleId === stop.id)?.order : null
+    return live ?? d.stops?.[stop.id] ?? { can: true, label: 'Order', message: '' }
+  }
+  const stopVillage = (stop: any) => String(stop?.notes ?? '').trim()
   const [placing, setPlacing]     = useState(false)
   const [attempted, setAttempted] = useState(false)
   const [orderNum, setOrderNum]   = useState('')
   const [placedOrderId, setPlacedOrderId] = useState('')
 
+  // Fresh closures and availability (after the server refuses a stop, or when
+  // the page comes back to the front) without disturbing the basket.
+  const refreshOrdering = () => fetch(`/api/van-profile/${slug}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+    .then(d => { if (d?.business) setData((prev: any) => prev ? { ...prev, ordering: d.ordering, liveStatus: d.liveStatus, schedule: d.schedule } : d) }).catch(() => {})
   useEffect(() => {
-    fetch(`/api/van-profile/${slug}`)
+    const onVis = () => { if (document.visibilityState === 'visible') refreshOrdering() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [slug]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    fetch(`/api/van-profile/${slug}`, { cache: 'no-store' })
       .then(r => r.json())
       .then(d => {
         setData(d)
@@ -91,16 +138,10 @@ export default function VanProfileClient({ slug }: { slug: string }) {
         // jump to the nearest upcoming day that actually has a stop instead
         // of leaving the customer stuck on an empty "no stops" screen.
         if (sched.length) {
-          const todayHasStops = sched.some((s: any) => s.day_of_week === ((new Date().getDay() + 6) % 7))
-          if (!todayHasStops) {
-            // pickupDays only covers offsets 0-6 (a 7-day window) — must not
-            // pick an offset outside that range or selectedPickupDay becomes
-            // undefined and crashes the page.
-            for (let i = 1; i <= 6; i++) {
-              const dow = ((new Date().getDay() + 6 + i) % 7)
-              if (sched.some((s: any) => s.day_of_week === dow)) { setPickupDayOffset(i); break }
-            }
-          }
+          const days: any[] = d?.ordering?.days?.length === 7 ? d.ordering.days : Array.from({ length: 7 }, (_, i) => ({ offset: i, dow: (new Date().getDay() + 6 + i) % 7, closure: null }))
+          // First day with stops that the owner has not closed (offsets 0–6 only).
+          const firstOpen = days.find((day: any) => !day.closure && sched.some((s: any) => s.day_of_week === day.dow))
+          if (firstOpen && firstOpen.offset !== 0) setPickupDayOffset(firstOpen.offset)
         }
         setLoading(false)
       })
@@ -142,11 +183,35 @@ export default function VanProfileClient({ slug }: { slug: string }) {
   // (app/api/orders/guest) regardless.
   useEffect(() => {
     if (!qrStopId || !schedule.length) return
-    for (const d of pickupDays) {
-      const stop = schedule.find((s: any) => s.id === qrStopId && s.day_of_week === d.dow)
-      if (stop) { setPickupDayOffset(d.offset); setPickupStop(stop); break }
-    }
-  }, [qrStopId, schedule]) // eslint-disable-line react-hooks/exhaustive-deps
+    const stop = schedule.find((s: any) => s.id === qrStopId)
+    if (!stop) return
+    // The day asked for in the link if it matches the stop's weekday, else the
+    // next day this stop runs.
+    const day = pickupDays.find((d: any) => d.date === qrDate && d.dow === stop.day_of_week) ?? pickupDays.find((d: any) => d.dow === stop.day_of_week)
+    if (!day) return
+    setPickupDayOffset(day.offset)
+    const st = stopState(day, stop)
+    if (st.can) { setPickupStop(stop); setPickupTime(genSlots(stop)[0] ?? ''); setStopError('') }
+    else setStopError(`${stop.location_name}: ${st.message || 'this stop cannot take orders right now.'} Please choose another stop.`)
+    // Arriving from an "Order" link: take them straight to the menu.
+    if (qrDate) setTimeout(() => document.getElementById('order-start')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400)
+  }, [qrStopId, qrDate, schedule]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Order" beside a stop: choose that exact stop (by its id — two stops can
+  // share a street name) on that date, and open the menu.
+  const orderForStop = (scheduleId: string, date: string) => {
+    const stop = schedule.find((s: any) => s.id === scheduleId)
+    const day = pickupDays.find((d: any) => d.date === date)
+    if (!stop || !day) return
+    const st = stopState(day, stop)
+    if (!st.can) { setStopError(`${stop.location_name}: ${st.message}`); return }
+    setPickupDayOffset(day.offset)
+    setPickupStop(stop)
+    setPickupTime(genSlots(stop)[0] ?? '')
+    setStopError('')
+    track('order_for_stop', { business_id: data?.business?.id, van_id: data?.vans?.[0]?.id })
+    setTimeout(() => document.getElementById('order-start')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+  }
 
   const toggleFavouriteVan = async (vanId: string) => {
     if (!me) { window.location.href = `/login?next=${encodeURIComponent(`/van/${slug}`)}`; return }
@@ -256,7 +321,8 @@ export default function VanProfileClient({ slug }: { slug: string }) {
   // `vans` destructured below) because it's needed above the loading/
   // not-found guards — referencing a `const` declared further down in the
   // same component before its declaration throws immediately on every load.
-  const anyLive = data?.vans?.some((v: any) => v.tracking_status === 'live')
+  const closedToday = dayClosed(pickupDays[0])
+  const anyLive = !closedToday && data?.vans?.some((v: any) => v.tracking_status === 'live')
 
   // What the customer still needs to fill in — pickup is only required when
   // there's actually something to pick: a scheduled stop, or (for a van
@@ -314,6 +380,14 @@ export default function VanProfileClient({ slug }: { slug: string }) {
       setPlacedOrderId(json.id ?? '')
       setView('done')
       track('order_completed', { business_id: data?.business?.id, van_id: data?.vans?.[0]?.id })
+    } else if (res.status === 409 && json.stop_unavailable) {
+      // The server checked the stop and the date again and said no (closed
+      // that day, stop cancelled, collection time passed…). Say why, clear
+      // the choice and let them pick another — never swap it silently.
+      setStopError(json.error ?? 'That collection stop is no longer available. Please choose another.')
+      setPickupStop(null); setPickupTime('')
+      refreshOrdering()
+      setTimeout(() => document.getElementById('pickup-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
     } else if (res.status === 409 && json.correction) {
       // J20 — the server found a stale price/availability mismatch. Apply
       // the correction and show it clearly rather than silently retrying.
@@ -362,16 +436,37 @@ export default function VanProfileClient({ slug }: { slug: string }) {
   const todayIdx = (new Date().getDay() + 6) % 7
   const schedDays = [0,1,2,3,4,5,6].filter(d => schedule.some(s => s.day_of_week === d))
 
+  // The collection the customer has chosen, in words — shown above the menu,
+  // through checkout, and on the confirmation.
+  const collectDayText = pickupStop && !isLivePickup ? `${pickupDayOffset === 0 ? 'Today' : pickupDayOffset === 1 ? 'Tomorrow' : ''}${pickupDayOffset <= 1 ? ' · ' : ''}${longDay(selectedPickupDay.date)}` : ''
+  const collectionCard = (opts: { onChange?: () => void; changeLabel?: string } = {}) => pickupStop && !isLivePickup ? (
+    <div data-testid="collection-card" style={{ background:'color-mix(in srgb, var(--brand, #f97316) 10%, #0d1427)', border:'1px solid color-mix(in srgb, var(--brand, #f97316) 45%, transparent)', borderRadius:14, padding:'12px 14px', display:'flex', alignItems:'center', gap:12, textAlign:'left' }}>
+      <div style={{ fontSize:22, lineHeight:1 }}>🛍️</div>
+      <div style={{ flex:1, minWidth:0 }}>
+        <div style={{ fontSize:10, fontWeight:800, letterSpacing:0.6, color:'var(--accent, #fdba74)', textTransform:'uppercase' }}>Collection</div>
+        <div style={{ fontSize:15, fontWeight:800, color:'#fff', overflowWrap:'anywhere' }}>{pickupStop.location_name}{stopVillage(pickupStop) ? `, ${stopVillage(pickupStop)}` : ''}</div>
+        <div style={{ fontSize:12, color:'#d1d5db', marginTop:2 }}>{collectDayText} — Scheduled {pickupStop.arrival_time}{pickupStop.departure_time ? `–${pickupStop.departure_time}` : ''}{pickupTime ? ` · collecting about ${pickupTime}` : ''}</div>
+      </div>
+      {opts.onChange && <button onClick={opts.onChange} style={{ flexShrink:0, padding:'8px 12px', borderRadius:10, border:'1px solid rgba(255,255,255,0.25)', background:'transparent', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>{opts.changeLabel ?? 'Change'}</button>}
+    </div>
+  ) : null
+
+  // The soonest closure in the next seven days, for the notice under the van's name.
+  const noticeClosure = (liveSnap?.closures ?? null) ? (liveSnap.closures[0] ?? null) : (pickupDays.find((d: any) => d.closure)?.closure ?? null)
+
   if (view === 'done') return (
     <div style={{ background:'#080c18', minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', color:'#fff', fontFamily:'system-ui,sans-serif', padding:24, textAlign:'center' }}>
       <div style={{ fontSize:72, marginBottom:16 }}>✅</div>
       <h1 style={{ fontSize:26, fontWeight:900, margin:'0 0 8px' }}>Order Placed!</h1>
       <div style={{ fontSize:14, color:'#9ca3af', marginBottom:8 }}>Order reference</div>
       <div style={{ fontSize:28, fontWeight:900, color:'var(--brand, #f97316)', marginBottom:24 }}>#{orderNum}</div>
-      {pickupStop && (
+      {pickupStop && isLivePickup && (
         <div style={{ background:'color-mix(in srgb, var(--brand, #f97316) 10%, transparent)', border:'1px solid color-mix(in srgb, var(--brand, #f97316) 30%, transparent)', borderRadius:12, padding:'12px 20px', marginBottom:16, textAlign:'center' }}>
-          <div style={{ fontSize:13, color:'var(--accent, #fdba74)', fontWeight:700 }}>📍 Pick up at {pickupStop.location_name}{pickupStop.id !== 'live' && pickupDayOffset > 0 ? ` · ${selectedPickupDay.label} ${selectedPickupDay.dateLabel}` : ''}{pickupTime ? ` · ${pickupStop.id === 'live' ? pickupTime : `around ${pickupTime}`}` : ''}</div>
+          <div style={{ fontSize:13, color:'var(--accent, #fdba74)', fontWeight:700 }}>📍 Pick up at {pickupStop.location_name}{pickupTime ? ` · ${pickupTime}` : ''}</div>
         </div>
+      )}
+      {pickupStop && !isLivePickup && (
+        <div style={{ width:'100%', maxWidth:420, marginBottom:16 }}>{collectionCard()}</div>
       )}
 
       {placedOrderId && (
@@ -400,7 +495,12 @@ export default function VanProfileClient({ slug }: { slug: string }) {
         <button onClick={() => setView('menu')} style={{ background:'none', border:'none', color:'var(--brand, #f97316)', fontSize:14, fontWeight:600, cursor:'pointer', padding:0 }}>← Back to Menu</button>
       </div>
       <div style={{ padding:'24px 20px', maxWidth:480, margin:'0 auto' }}>
-        <h2 style={{ fontSize:22, fontWeight:900, margin:'0 0 20px' }}>Your Order</h2>
+        <h2 style={{ fontSize:22, fontWeight:900, margin:'0 0 14px' }}>Your Order</h2>
+        {pickupStop && !isLivePickup && (
+          <div style={{ marginBottom:18 }}>
+            {collectionCard({ onChange: () => document.getElementById('pickup-section')?.scrollIntoView({ behavior:'smooth', block:'center' }), changeLabel: 'Change stop' })}
+          </div>
+        )}
 
         {reorderDiff && (reorderDiff.items ?? []).some((i: any) => i.removed || i.price_changed) && (
           <div style={{ background:'rgba(251,191,36,0.1)', border:'1px solid rgba(251,191,36,0.35)', borderRadius:12, padding:'12px 14px', marginBottom:16 }}>
@@ -436,24 +536,13 @@ export default function VanProfileClient({ slug }: { slug: string }) {
           if (!schedule.length && !anyLive) return null
           const pickupMissing = attempted && (!pickupStop || (!isLivePickup && !pickupTime))
           const dayStops = schedule.filter((s: any) => s.day_of_week === selectedPickupDay.dow).slice().sort((a: any, b: any) => String(a.arrival_time).localeCompare(String(b.arrival_time)))
-          const genSlots = (stop: any) => {
-            // 10-minute slots across the stop's window — always at least the
-            // arrival time, so short stops (15-20 min) still offer choices.
-            const slots: string[] = []
-            const [ah, am] = stop.arrival_time.split(':').map(Number)
-            const [dh, dm] = stop.departure_time.split(':').map(Number)
-            let cur = ah * 60 + am
-            const end = dh * 60 + dm
-            while (cur <= end && slots.length < 12) {
-              const h = Math.floor(cur / 60), m = cur % 60
-              const label = `${h > 12 ? h - 12 : h === 0 ? 12 : h}:${m.toString().padStart(2,'0')}${h >= 12 ? 'pm' : 'am'}`
-              slots.push(label)
-              cur += 10
-            }
-            return slots
-          }
           return (
             <div id="pickup-section" style={{ marginBottom:20, borderRadius:14, padding: pickupMissing ? '12px' : 0, border: pickupMissing ? '2px solid #ef4444' : 'none', background: pickupMissing ? 'rgba(239,68,68,0.06)' : 'transparent' }}>
+              {stopError && (
+                <div role="alert" data-testid="stop-error" style={{ fontSize:13, fontWeight:700, color:'#fecaca', background:'rgba(220,38,38,0.16)', border:'1px solid rgba(248,113,113,0.45)', borderRadius:10, padding:'10px 12px', marginBottom:12, lineHeight:1.5 }}>
+                  ⚠️ {stopError}
+                </div>
+              )}
               {pickupMissing && (
                 <div style={{ fontSize:13, fontWeight:800, color:'#f87171', marginBottom:10 }}>
                   ⚠️ {!pickupStop ? 'Please choose where you\'ll collect your order' : 'Please pick a rough collection time'}
@@ -479,35 +568,40 @@ export default function VanProfileClient({ slug }: { slug: string }) {
                   <div style={{ fontSize:13, fontWeight:800, color:'var(--brand, #f97316)', marginBottom:10, textTransform:'uppercase', letterSpacing:0.5 }}>🗓️ Which day?</div>
                   <div style={{ display:'flex', gap:6, overflowX:'auto', paddingBottom:8, marginBottom:12 }}>
                     {pickupDays.map(d => {
-                      const hasStops = schedule.some((s: any) => s.day_of_week === d.dow)
+                      const closed = dayClosed(d)
+                      const hasStops = schedule.some((s: any) => s.day_of_week === d.dow) && !closed
                       const sel = pickupDayOffset === d.offset
                       return (
                         <button key={d.offset} disabled={!hasStops}
-                          onClick={() => { setPickupDayOffset(d.offset); setPickupStop(null); setPickupTime('') }}
+                          onClick={() => { setPickupDayOffset(d.offset); setPickupStop(null); setPickupTime(''); setStopError('') }}
                           style={{ flexShrink:0, padding:'8px 12px', borderRadius:10, cursor: hasStops ? 'pointer' : 'default',
-                            border: sel ? '1px solid var(--brand, #f97316)' : '1px solid #1e2a45',
+                            border: sel ? '1px solid var(--brand, #f97316)' : closed ? '1px solid rgba(248,113,113,0.4)' : '1px solid #1e2a45',
                             background: sel ? 'color-mix(in srgb, var(--brand, #f97316) 20%, transparent)' : '#0d1427',
-                            color: !hasStops ? '#374151' : sel ? 'var(--brand, #f97316)' : '#9ca3af',
-                            opacity: hasStops ? 1 : 0.5, textAlign:'center' }}>
+                            color: closed ? '#f87171' : !hasStops ? '#374151' : sel ? 'var(--brand, #f97316)' : '#9ca3af',
+                            opacity: hasStops || closed ? 1 : 0.5, textAlign:'center' }}>
                           <div style={{ fontSize:12, fontWeight:800 }}>{d.label}</div>
-                          <div style={{ fontSize:10 }}>{d.dateLabel}</div>
+                          <div style={{ fontSize:10 }}>{closed ? 'CLOSED' : d.dateLabel}</div>
                         </button>
                       )
                     })}
                   </div>
-                  {dayStops.length === 0 && (
+                  {dayClosed(selectedPickupDay) && (
+                    <div style={{ fontSize:13, color:'#fca5a5', fontWeight:700, marginBottom:12 }}>🔴 We are closed on {longDay(selectedPickupDay.date)} — please pick another day above</div>
+                  )}
+                  {dayStops.length === 0 && !dayClosed(selectedPickupDay) && (
                     <div style={{ fontSize:13, color:'#6b7280', fontStyle:'italic', marginBottom:12 }}>No stops on this day — pick another day above</div>
                   )}
-                  {dayStops.length > 0 && (
+                  {dayStops.length > 0 && !dayClosed(selectedPickupDay) && (
                   <div style={{ fontSize:13, fontWeight:800, color:'var(--brand, #f97316)', marginBottom:10, textTransform:'uppercase', letterSpacing:0.5 }}>📍 Where to pick up?</div>
                   )}
                   <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
-                    {dayStops.map((stop: any) => {
+                    {!dayClosed(selectedPickupDay) && dayStops.map((stop: any) => {
                       const sel = pickupStop?.id === stop.id
                       const slots = sel ? genSlots(stop) : []
+                      const avail = stopState(selectedPickupDay, stop)
                       return (
-                        <div key={stop.id} style={{ border: sel ? '1px solid var(--brand, #f97316)' : '1px solid #1e2a45', borderRadius:12, overflow:'hidden' }}>
-                          <button onClick={() => { setPickupStop(sel ? null : stop); setPickupTime('') }} style={{ width:'100%', padding:'12px 14px', background: sel ? 'color-mix(in srgb, var(--brand, #f97316) 12%, transparent)' : '#0d1427', border:'none', color:'#fff', textAlign:'left', cursor:'pointer', display:'flex', alignItems:'center', gap:10 }}>
+                        <div key={stop.id} style={{ border: sel ? '1px solid var(--brand, #f97316)' : '1px solid #1e2a45', borderRadius:12, overflow:'hidden', opacity: avail.can ? 1 : 0.55 }}>
+                          <button disabled={!avail.can} title={avail.message} onClick={() => { setPickupStop(sel ? null : stop); setPickupTime(sel ? '' : (genSlots(stop)[0] ?? '')); setStopError('') }} style={{ width:'100%', padding:'12px 14px', background: sel ? 'color-mix(in srgb, var(--brand, #f97316) 12%, transparent)' : '#0d1427', border:'none', color:'#fff', textAlign:'left', cursor: avail.can ? 'pointer' : 'not-allowed', display:'flex', alignItems:'center', gap:10 }}>
                             <div style={{ width:20, height:20, borderRadius:'50%', border:`2px solid ${sel ? 'var(--brand, #f97316)' : '#374151'}`, background: sel ? 'var(--brand, #f97316)' : 'transparent', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center' }}>
                               {sel && <div style={{ width:8, height:8, borderRadius:'50%', background:'#fff' }} />}
                             </div>
@@ -515,6 +609,7 @@ export default function VanProfileClient({ slug }: { slug: string }) {
                               <div style={{ fontWeight:700, fontSize:14 }}>{stop.location_name}</div>
                               <div style={{ fontSize:12, color:'#6b7280' }}>Van here {stop.arrival_time}–{stop.departure_time}{stop.notes ? ` · ${stop.notes}` : ''}</div>
                             </div>
+                            {!avail.can && <span style={{ flexShrink:0, fontSize:11, fontWeight:800, color:'#9ca3af', border:'1px dashed #4b5563', borderRadius:8, padding:'3px 8px' }}>{avail.label}</span>}
                           </button>
                           {sel && slots.length > 0 && (
                             <div style={{ padding:'10px 14px 12px', background:'color-mix(in srgb, var(--brand, #f97316) 5%, transparent)', borderTop:'1px solid color-mix(in srgb, var(--brand, #f97316) 15%, transparent)' }}>
@@ -566,6 +661,11 @@ export default function VanProfileClient({ slug }: { slug: string }) {
           <div style={{ background:'rgba(239,68,68,0.12)', border:'1px solid rgba(239,68,68,0.4)', borderRadius:12, padding:'12px 14px', marginBottom:10 }}>
             <div style={{ fontSize:13, fontWeight:800, color:'#f87171' }}>Almost there! Please complete:</div>
             <div style={{ fontSize:13, color:'#fca5a5', marginTop:4 }}>{missingBits.join(' · ')}</div>
+          </div>
+        )}
+        {pickupStop && !isLivePickup && (
+          <div data-testid="confirm-collection" style={{ fontSize:13, color:'#d1d5db', lineHeight:1.5, margin:'0 0 10px', textAlign:'center' }}>
+            You are ordering for collection at <b style={{ color:'#fff' }}>{pickupStop.location_name}{stopVillage(pickupStop) ? `, ${stopVillage(pickupStop)}` : ''}</b> on <b style={{ color:'#fff' }}>{longDay(selectedPickupDay.date)}</b>, scheduled <b style={{ color:'#fff' }}>{pickupStop.arrival_time}</b>.
           </div>
         )}
         <button onClick={placeOrder} disabled={placing} style={{ width:'100%', padding:'16px', borderRadius:14, border:'none', background: placing ? 'color-mix(in srgb, var(--brand, #f97316) 50%, transparent)' : 'linear-gradient(135deg,var(--brand, #f97316),var(--brand2, #ea580c))', color:'#fff', fontSize:16, fontWeight:800, cursor: placing ? 'wait' : 'pointer', opacity: attempted && missingBits.length ? 0.85 : 1 }}>
@@ -639,69 +739,47 @@ export default function VanProfileClient({ slug }: { slug: string }) {
         )}
       </div>
 
-      {/* Live tracking: the van's real position, today's numbered stops, the
-          next stop and its estimated arrival (components/map/LiveRouteTracker). */}
-      <div id="track" style={{ padding:'0 16px 16px' }}>
-        <LiveRouteTracker slug={slug} logoUrl={brand?.logo ? `/api/van-logo/${encodeURIComponent(slug)}` : null} />
-      </div>
-
-      {/* Schedule — calendar day tabs, one day's stops at a time */}
-      <div style={{ padding:'0 16px 20px' }}>
-        <h2 style={{ fontSize:18, fontWeight:800, color:'#fff', margin:'0 0 12px' }}>📍 Where We'll Be</h2>
-        <div style={{ display:'flex', gap:6, overflowX:'auto', paddingBottom:10 }}>
-          {Array.from({ length: 7 }, (_, i) => {
-            const d = new Date()
-            d.setDate(d.getDate() + i)
-            const dow = (d.getDay() + 6) % 7
-            const hasStops = schedule.some(s => s.day_of_week === dow)
-            const sel = schedViewDay === i
-            const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short' })
-            const dateLabel = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-            return (
-              <button key={i} onClick={() => setSchedViewDay(i)}
-                style={{ flexShrink:0, padding:'8px 12px', borderRadius:10, cursor:'pointer', textAlign:'center',
-                  border: sel ? '1px solid var(--brand, #f97316)' : '1px solid #1e2a45',
-                  background: sel ? 'color-mix(in srgb, var(--brand, #f97316) 15%, transparent)' : '#0d1427',
-                  color: sel ? 'var(--brand, #f97316)' : hasStops ? '#e5e7eb' : '#374151' }}>
-                <div style={{ fontSize:12, fontWeight:800 }}>{label}</div>
-                <div style={{ fontSize:10, color: sel ? 'var(--accent, #fdba74)' : '#6b7280' }}>{dateLabel}</div>
-              </button>
-            )
-          })}
+      {/* Closure notice — the soonest date in the next week the owner has closed */}
+      {noticeClosure && (
+        <div style={{ padding:'0 16px 16px' }}>
+          <div role="status" data-testid="closure-notice" style={{ background:'rgba(220,38,38,0.14)', border:'1px solid rgba(248,113,113,0.5)', borderRadius:14, padding:'14px 16px' }}>
+            <div style={{ fontSize:15, fontWeight:900, color:'#fca5a5', letterSpacing:0.2 }}>🔴 {noticeClosure.start_date === noticeClosure.end_date ? noticeClosure.title : noticeClosure.rangeTitle}</div>
+            <div style={{ fontSize:14, color:'#fee2e2', lineHeight:1.5, marginTop:6 }}>{noticeClosure.message}</div>
+            {noticeClosure.reason && <div style={{ fontSize:12, color:'#fca5a5', marginTop:6 }}>Reason: {noticeClosure.reason}</div>}
+          </div>
         </div>
-        {(() => {
-          const d = new Date()
-          d.setDate(d.getDate() + schedViewDay)
-          const dow = (d.getDay() + 6) % 7
-          const stops = schedule.filter(s => s.day_of_week === dow).slice().sort((a, b) => String(a.arrival_time).localeCompare(String(b.arrival_time)))
-          return (
-            <div style={{ background: schedViewDay === 0 ? 'color-mix(in srgb, var(--brand, #f97316) 8%, transparent)' : '#0d1427', border: schedViewDay === 0 ? '1px solid color-mix(in srgb, var(--brand, #f97316) 35%, transparent)' : '1px solid #1e2a45', borderRadius:12, padding:'12px 14px' }}>
-              {stops.length === 0 && schedViewDay === 0 && anyLive && (
-                <button onClick={() => document.getElementById('menu-top')?.scrollIntoView({ behavior:'smooth' })}
-                  style={{ width:'100%', textAlign:'left', background:'none', border:'none', padding:0, cursor:'pointer', fontSize:13, color:'#6ee7b7', fontWeight:700 }}>
-                  🔴 Not a scheduled stop today, but we're live right now — tap here to order, pickup ASAP!
-                </button>
-              )}
-              {stops.length === 0 && !(schedViewDay === 0 && anyLive) && (
-                <div style={{ fontSize:13, color:'#6b7280', fontStyle:'italic' }}>Not out on this day 🛌</div>
-              )}
-              {stops.map((stop, i) => (
-                <div key={i} style={{ display:'flex', alignItems:'center', gap:10, padding:'7px 0', borderBottom: i < stops.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
-                  <span style={{ fontSize:12, color:'var(--brand, #f97316)', fontWeight:800, minWidth:42 }}>{stop.arrival_time}</span>
-                  <div style={{ flex:1 }}>
-                    <div style={{ fontSize:14, fontWeight:700, color:'#e5e7eb' }}>{stop.location_name}</div>
-                    <div style={{ fontSize:11, color:'#6b7280' }}>until {stop.departure_time}{stop.notes ? ` · ${stop.notes}` : ''}</div>
-                  </div>
-                  {stop.id && (
-                    <button onClick={() => toggleFavouriteStop(stop.id)} aria-label="Favourite this stop" style={{ background:'none', border:'none', cursor:'pointer', fontSize:13, padding:4, lineHeight:1, flexShrink:0 }}>
-                      {favStopIds.has(stop.id) ? '❤️' : '🤍'}
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )
-        })()}
+      )}
+
+      {/* Where the van is and where it will be: live position, the day's
+          numbered stops with their status, and an Order button on each stop
+          (components/map/LiveRouteTracker). One list — it replaces the old
+          separate "Where We'll Be" schedule. */}
+      <div id="track" style={{ padding:'0 16px 16px' }}>
+        <h2 style={{ fontSize:18, fontWeight:800, color:'#fff', margin:'0 0 12px' }}>📍 Where We'll Be</h2>
+        <LiveRouteTracker
+          slug={slug}
+          logoUrl={brand?.logo ? `/api/van-logo/${encodeURIComponent(slug)}` : null}
+          startOpen
+          onSnapshot={setLiveSnap}
+          onOrder={menuItems?.length > 0 ? (s: any, snap: any) => orderForStop(s.scheduleId, snap.date) : null}
+          selectedStopId={pickupStop && !isLivePickup ? pickupStop.id : null}
+          selectedDate={pickupStop && !isLivePickup ? selectedPickupDay.date : null}
+          renderStopExtra={(s: any) => s.scheduleId ? (
+            <button onClick={() => toggleFavouriteStop(s.scheduleId)} aria-label={favStopIds.has(s.scheduleId) ? 'Remove this stop from favourites' : 'Favourite this stop'} style={{ background:'none', border:'none', cursor:'pointer', fontSize:14, padding:'3px 2px 3px 4px', lineHeight:1, flexShrink:0 }}>
+              {favStopIds.has(s.scheduleId) ? '❤️' : '🤍'}
+            </button>
+          ) : null}
+        />
+        {stopError && view === 'menu' && (
+          <div role="alert" style={{ fontSize:13, fontWeight:700, color:'#fecaca', background:'rgba(220,38,38,0.16)', border:'1px solid rgba(248,113,113,0.45)', borderRadius:10, padding:'10px 12px', marginTop:10, lineHeight:1.5 }}>⚠️ {stopError}</div>
+        )}
+        {/* Out today without a scheduled stop: ordering for "wherever we are now" still works. */}
+        {anyLive && !schedule.some((s: any) => s.day_of_week === pickupDays[0].dow) && (
+          <button onClick={() => document.getElementById('menu-top')?.scrollIntoView({ behavior:'smooth' })}
+            style={{ width:'100%', textAlign:'left', background:'rgba(16,185,129,0.1)', border:'1px solid rgba(16,185,129,0.35)', borderRadius:12, padding:'12px 14px', marginTop:10, cursor:'pointer', fontSize:13, color:'#6ee7b7', fontWeight:700 }}>
+            🟢 Not a scheduled stop today, but we're live right now — tap here to order, pickup ASAP!
+          </button>
+        )}
       </div>
 
       {/* Deals — pre-existing menu_deals, not previously shown to customers anywhere */}
@@ -716,6 +794,14 @@ export default function VanProfileClient({ slug }: { slug: string }) {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* The collection stop chosen with an "Order" button — shown above the menu */}
+      <div id="order-start" style={{ scrollMarginTop: 12 }} />
+      {pickupStop && !isLivePickup && menuItems?.length > 0 && (
+        <div style={{ padding:'0 16px 12px' }}>
+          {collectionCard({ onChange: () => document.getElementById('track')?.scrollIntoView({ behavior:'smooth', block:'start' }) })}
         </div>
       )}
 
@@ -815,7 +901,10 @@ export default function VanProfileClient({ slug }: { slug: string }) {
         <div style={{ position:'fixed', bottom:0, left:0, right:0, padding:'16px 20px', background:'#0d1427', borderTop:'1px solid #1e2a45', zIndex:100 }}>
           <button onClick={goToCheckout} style={{ width:'100%', padding:'16px', borderRadius:14, border:'none', background:'linear-gradient(135deg,var(--brand, #f97316),var(--brand2, #ea580c))', color:'#fff', fontSize:16, fontWeight:800, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
             <span style={{ background:'rgba(255,255,255,0.2)', borderRadius:8, padding:'2px 10px', fontSize:14 }}>{cartCount}</span>
-            <span>Order Online</span>
+            <span style={{ minWidth:0, textAlign:'center' }}>
+              <span style={{ display:'block' }}>Order Online</span>
+              {pickupStop && !isLivePickup && <span style={{ display:'block', fontSize:11, fontWeight:600, opacity:0.9, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', maxWidth:'52vw' }}>Collect: {pickupStop.location_name} · {pickupStop.arrival_time}</span>}
+            </span>
             <span>£{cartTotal.toFixed(2)}</span>
           </button>
         </div>

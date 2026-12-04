@@ -151,6 +151,26 @@ User pasted flyer copy (hardwired tracker, live road list, SMS alerts, AI chat, 
   - Fixed for the future in the `vercel.json` files (takes effect on the next push, needs no build): no automatic deployments at all for `apps/agent` and `apps/youtube`, and no preview build of `main` for FoodTaxi (production is built from the synced branch, so the `main` preview was a duplicate). A push to `main` now costs one deployment instead of five or six. **When the agent/YouTube apps are next worked on, remove the `"git"` block from their `vercel.json`.**
   - Working rule from now on: do not push log-only commits on their own; batch them with the next real change.
 
+## Closures & holidays, and "Order" at every stop (2026-12-05, built — NOT YET PUBLISHED, awaiting the owner's approval)
+
+Owner's spec: "FOODTAXI — MANUAL CLOSURE MANAGEMENT & ORDER AT EACH STOP". Built on the session branch only; nothing pushed to `main`.
+
+**Closures (per van).**
+- New table `van_closures` (`supabase/migrations/20240067_van_closures.sql`, **not run yet**): one row is a date range for one van, with a reason, whether to show the reason, and an optional message. The weekly schedule (`van_schedule`) is never touched, so the round is back the next open day. No public read access: the server passes on the public wording only.
+- Admin: Dashboard → **Closures & Holidays** (`/dashboard/closures`, `components/closures/ClosuresManager.tsx`): one date or a range, six standard reasons or the owner's own words, show/hide reason, message with a live preview, "Close today" / "Close tomorrow" shortcuts, edit, reopen all, reopen one day of a range, upcoming and past lists. Owner, the van's staff, or a platform admin only (`authorizeVan`), checked on every request (`app/api/closures`).
+- **Existing orders are never cancelled.** Closing a date lists the orders already booked on it and sends the owner to the Orders screen to cancel/refund each one.
+- Customer side: a red notice under the van's name, "CLOSED" on the date tab, the announcement when that date is selected, the day's stops shown as Closed with no times to wait for, no LIVE status or position for a closed day (even if the van is tracking), "Closed Today" badge, "Closed today/tomorrow" on the search listing card. A closure published while a page is open appears within seconds (it travels with the tracker's poll); nothing is cached.
+
+**Order at every stop.**
+- One stop list on the van page (the tracker's list; the separate "Where We'll Be" block is gone): time, name, village, "Until", status, **Order**, **Directions** (when the stop is pinned). Order chooses that exact stop by its schedule id — two stops with the same street name stay distinct — sets the date, opens the menu with a "Collection" card, and carries it through basket, checkout (confirmed in words before "Place Order") and the confirmation. The stop can be changed at checkout.
+- The driver's Orders screen and the customer's order page show the stop, the date and the scheduled time.
+- **One rule decides whether a stop can take an order** (`lib/ordering/stopAvailability.ts`), used for the buttons and again on the server at checkout (`lib/ordering/validateStopOrder.ts`): the van's own "accepting online orders" switch, a closed date, a stop cancelled or already left today, a collection time that has passed, the stop belonging to this van and this weekday, and the existing 7-day ordering window. No new cut-off times were invented. A refused order says why and clears the choice — the stop is never swapped silently.
+- The standalone tracking page's Order buttons link to the van page with the stop and date pre-selected.
+
+**Tests.** 37 new unit tests (218 in total). Browser test of the owner's 16 scenarios against a stand-in database: see the results line below.
+
+**WAITING ON THE OWNER:** approval to publish; then run `20240067_van_closures.sql` in Supabase (until then the Closures screen says so and nothing else is affected).
+
 **Tested here**: 45 unit tests for the rules above (176 in total pass) and ~60 browser checks against a stand-in database and stand-in map services: stale position not shown as live, out-of-hours position not sent on any public route, 9-stop and 8-stop days, closed day, future day, arrival/departure detection, off-route, cancellations, delays, re-ordering, one-off stop, pause/resume, signal loss and recovery, phone widths 390 and 293.
 
 **NOT tested — be honest about this**: a real phone sending real GPS. The tracking-app formats were written from the apps' published formats; the map/route services (OpenStreetMap tiles, Nominatim, OSRM) cannot be reached from the build machine. Do not tell customers "live tracking" until one real round has been watched on the live site.

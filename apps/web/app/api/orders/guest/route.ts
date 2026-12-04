@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { validateStopOrder } from '@/lib/ordering/validateStopOrder'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, createClient } from '@/lib/supabase/server'
 import { validateDiscountCode, claimDiscountCode } from '@/lib/crm/discounts'
@@ -191,21 +192,20 @@ export async function POST(req: NextRequest) {
       }
     } catch { /* guest checkout must never fail because of this */ }
 
-    // Phase G — never trust a stop id without checking it actually
-    // belongs to this van's own schedule.
-    let verifiedStopId: string | null = null
-    if (pickup_stop_id && van_id) {
-      const stops = await sbGet(`van_schedule?id=eq.${pickup_stop_id}&van_id=eq.${van_id}&select=id`)
-      verifiedStopId = stops?.[0]?.id ?? null
+    // Never trust a stop id, a date or "ordering is open" from the browser:
+    // check the stop belongs to this van and this weekday, that the date is
+    // not one the owner has closed, that the stop has not been cancelled or
+    // already left, and that its collection time has not passed
+    // (lib/ordering/validateStopOrder.ts). The customer is told why and can
+    // choose another stop — the stop is never swapped silently.
+    const stopCheck = await validateStopOrder(admin, { vanId: van_id ?? null, pickupStopId: pickup_stop_id ?? null, serviceDate: service_date ?? null })
+    if (!stopCheck.ok) {
+      return NextResponse.json({ error: stopCheck.error, code: stopCheck.code, stop_unavailable: true }, { status: 409 })
     }
-    // service_date: trust the client's chosen pickup day only if it's a
-    // plausible near-future date (matches the 7-day picker window with a
-    // little margin) — otherwise fall back to today rather than storing
-    // an arbitrary client-supplied date.
-    const todayIso = new Date().toISOString().slice(0, 10)
-    const maxIso = new Date(Date.now() + 13 * 86400000).toISOString().slice(0, 10)
-    const resolvedServiceDate = typeof service_date === 'string' && service_date >= todayIso && service_date <= maxIso
-      ? service_date : todayIso
+    const verifiedStopId: string | null = stopCheck.stopId
+    const resolvedServiceDate = stopCheck.serviceDate
+    // Store the stop's own name from the schedule, not whatever text the page sent.
+    const resolvedPickupLocation = stopCheck.stop?.location_name ?? pickup_location ?? null
 
     // Try with guest columns first, fall back to notes-only.
     // order_number is left unset so the DB trigger fills it in (daily-reset
@@ -218,7 +218,7 @@ export async function POST(req: NextRequest) {
         guest_name: customer_name,
         guest_phone: customer_phone,
         notes: notes || null,
-        pickup_location: pickup_location || null,
+        pickup_location: resolvedPickupLocation,
         pickup_time: pickup_time || null,
         pickup_stop_id: verifiedStopId,
         service_date: resolvedServiceDate,

@@ -107,7 +107,11 @@ export default function OrderStatusPage() {
             {order.status === 'ready' && '🔔 '}{STATUS_LABEL[order.status] ?? order.status}
           </div>
           {order.pickup_location && (
-            <div style={{ fontSize: 13, color: '#9ca3af', marginTop: 6 }}>📍 {order.pickup_location}{order.pickup_time ? ` · ~${order.pickup_time}` : ''}</div>
+            <div style={{ fontSize: 13, color: '#9ca3af', marginTop: 6 }}>
+              📍 Collect at <b style={{ color: '#e5e7eb' }}>{order.pickup_location}{order.collection?.village ? `, ${order.collection.village}` : ''}</b>
+              {order.collection_text ? <><br />🗓 {order.collection_text}</> : null}
+              {order.pickup_time ? <><br />⏰ about {order.pickup_time}</> : null}
+            </div>
           )}
         </div>
 

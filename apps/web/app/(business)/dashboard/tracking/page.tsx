@@ -36,6 +36,7 @@ export default async function TrackingPage() {
     { icon: '🍳', label: 'Kitchen',   href: '/dashboard/kitchen' },
   { icon: '🎪', label: 'Events',    href: '/van/events' },
     { icon: '🗺️', label: 'Tracking',  href: '/dashboard/tracking', active: true },
+    { icon: '🔴', label: 'Closures', href: '/dashboard/closures', active: false },
     { icon: '📋', label: 'Menu',      href: '/dashboard/menu' },
     { icon: '💳', label: 'My Plan',   href: '/dashboard/billing' },
   { icon: '🧼', label: 'Hygiene',   href: '/dashboard/hygiene' },

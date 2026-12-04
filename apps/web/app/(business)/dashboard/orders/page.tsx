@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { withCollections } from '@/lib/ordering/collection'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { OrderManageRow } from '@/components/orders/OrderManageRow'
@@ -54,9 +55,12 @@ export default async function OrdersPage() {
   const vanIds = (vans ?? []).map(v => v.id)
   const vanMap = Object.fromEntries((vans ?? []).map(v => [v.id, v.name]))
 
-  const { data: orders } = vanIds.length
+  const { data: rawOrders } = vanIds.length
     ? await supabase.from('orders').select('*, order_items(*)').in('van_id', vanIds).order('created_at', { ascending: false }).limit(100)
     : { data: [] }
+  // Each order's collection stop (the exact schedule row), date and the time
+  // the van is scheduled to be there.
+  const orders = await withCollections(supabase, rawOrders ?? [])
 
   const groups = { Today: [], Yesterday: [], 'This Week': [], Older: [] }
   const now = new Date()
