@@ -6,6 +6,7 @@
 // exactly as they are.
 export const NAV_ITEMS = [
   { icon: '📊', label: 'Dashboard',  href: '/dashboard' },
+  { icon: '🎯', label: 'Command Centre', href: '/dashboard/command-centre' },
   { icon: '🚐', label: 'My Vans',    href: '/dashboard/vans' },
   { icon: '📦', label: 'Orders',     href: '/dashboard/orders' },
   { icon: '🧾', label: 'POS',        href: '/dashboard/pos' },
@@ -13,6 +14,7 @@ export const NAV_ITEMS = [
   { icon: '📋', label: 'Menu',       href: '/dashboard/menu' },
   { icon: '🤖', label: 'FoodTaxi AI', href: '/dashboard/ai' },
   { icon: '🧠', label: 'Memory',     href: '/dashboard/memory' },
+  { icon: '🗺️', label: 'Routes',     href: '/dashboard/routes' },
   { icon: '📦', label: 'Stock',      href: '/dashboard/stock' },
   { icon: '🚚', label: 'Suppliers',  href: '/dashboard/suppliers' },
   { icon: '👥', label: 'Team',       href: '/dashboard/team' },
@@ -20,6 +22,10 @@ export const NAV_ITEMS = [
   { icon: '🔔', label: 'Notifications', href: '/dashboard/notifications' },
   { icon: '⚡', label: 'Automations', href: '/dashboard/automations' },
   { icon: '📈', label: 'Analytics',  href: '/dashboard/analytics' },
+  { icon: '💰', label: 'Finance',    href: '/dashboard/finance' },
+  { icon: '🔌', label: 'Integrations', href: '/dashboard/integrations' },
+  { icon: '🏢', label: 'Group', href: '/dashboard/group' },
+  { icon: '👥', label: 'Customers',  href: '/dashboard/customers' },
   { icon: '💳', label: 'My Plan',    href: '/dashboard/billing' },
   { icon: '🎪', label: 'Events',     href: '/van/events' },
   { icon: '🧼', label: 'Hygiene',    href: '/dashboard/hygiene' },
@@ -38,7 +44,7 @@ export function DashboardShell({ businessName, activeHref, title, subtitle, chil
         .biz-wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
         .biz-topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
         .biz-sidebar{width:220px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;padding:16px 10px;min-height:calc(100vh - 56px)}
-        .biz-main{flex:1;padding:24px;overflow-x:hidden;max-width:960px}
+        .biz-main{flex:1;min-width:0;padding:24px;overflow-x:hidden;max-width:960px}
         .biz-body{display:flex;flex:1}
         .biz-bottom{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;z-index:100;padding:8px 10px 18px;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:14px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
         .biz-bottom::-webkit-scrollbar{display:none}

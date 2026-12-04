@@ -16,6 +16,34 @@ export default function LoginPage() {
   const [error, setError]       = useState('')
   const [debug, setDebug]       = useState<any>(null)
 
+  // Phase J9 — a low-friction alternative to password sign-in, reusing
+  // Supabase Auth's own magic-link mechanism (no new auth system, no
+  // custom passwords/OTP storage). Kept fully separate from the password
+  // flow above so it cannot regress it.
+  const [magicMode, setMagicMode]     = useState(false)
+  const [magicEmail, setMagicEmail]   = useState('')
+  const [magicSent, setMagicSent]     = useState(false)
+  const [magicLoading, setMagicLoading] = useState(false)
+  const [magicError, setMagicError]   = useState('')
+
+  const sendMagicLink = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setMagicError('')
+    if (!magicEmail.trim()) { setMagicError('Enter your email address.'); return }
+    setMagicLoading(true)
+    const supabase = createClient()
+    const { error: sbError } = await supabase.auth.signInWithOtp({
+      email: magicEmail.trim(),
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=/account`,
+        shouldCreateUser: true,
+      },
+    })
+    setMagicLoading(false)
+    if (sbError) { setMagicError(sbError.message); return }
+    setMagicSent(true)
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
@@ -61,25 +89,37 @@ export default function LoginPage() {
     setDebug({ ...dbg })
 
     // 3. Also probe server-side session (tells us if the cookie is readable by the server)
-    try {
-      const probe = await fetch('/api/debug/session', { cache: 'no-store' })
-      const pd = await probe.json()
-      dbg.serverCookies   = pd.sbCookieNames
-      dbg.serverSession   = pd.sessionExists
-      dbg.serverSessionEmail = pd.sessionEmail
-      dbg.serverUser      = pd.userExists
-      dbg.serverUserError = pd.userError
-      dbg.totalCookies    = pd.totalCookies
-    } catch (e) {
-      dbg.probeError = String(e)
+    //    — dev/preview diagnostics only, see the debug-box gate below.
+    if (process.env.NODE_ENV !== 'production') {
+      try {
+        const probe = await fetch('/api/debug/session', { cache: 'no-store' })
+        const pd = await probe.json()
+        dbg.serverCookies   = pd.sbCookieNames
+        dbg.serverSession   = pd.sessionExists
+        dbg.serverSessionEmail = pd.sessionEmail
+        dbg.serverUser      = pd.userExists
+        dbg.serverUserError = pd.userError
+        dbg.totalCookies    = pd.totalCookies
+      } catch (e) {
+        dbg.probeError = String(e)
+      }
     }
 
-    // 4. Redirect — super admin → /admin, everyone else → /dashboard
-    const redirect = data.user?.email === 'sivakuna@icloud.com' ? '/admin' : '/dashboard'
+    // 4. Redirect — super admin → /admin, everyone else → /dashboard.
+    // Same DB-role truth source as lib/isSuperAdmin.ts (never a hardcoded
+    // email) — this is only a UX convenience for which page to land on;
+    // /admin's own middleware gate is the actual authorization boundary
+    // regardless of what this redirects to.
+    const { data: profileRow } = await supabase.from('users').select('role').eq('auth_id', data.user.id).maybeSingle()
+    const redirect = profileRow?.role === 'super_admin' ? '/admin' : '/dashboard'
     dbg.step         = 'redirecting'
     dbg.finalRedirect = redirect
     setDebug({ ...dbg })
-    setTimeout(() => window.location.replace(redirect), 500) // pause so debug is visible
+    if (process.env.NODE_ENV !== 'production') {
+      setTimeout(() => window.location.replace(redirect), 500) // pause so debug is visible
+    } else {
+      window.location.replace(redirect)
+    }
   }
 
   const inp: React.CSSProperties = {
@@ -154,19 +194,47 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Always-visible debug box */}
-        <div style={{ marginTop: 16, background: 'rgba(0,0,0,.4)', border: '1px solid rgba(255,255,255,.1)', borderRadius: 12, padding: '12px 14px' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,.45)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 8 }}>
-            🐞 Test Login Debug
-          </div>
-          {debug ? (
-            <pre style={{ margin: 0, color: '#a7f3d0', fontSize: 11, lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-{JSON.stringify(debug, null, 2)}
-            </pre>
+        {/* Phase J9 — magic-link alternative, customers especially */}
+        <div style={{ marginTop: 16, background: 'rgba(255,255,255,.05)', border: '1px solid rgba(255,255,255,.1)', borderRadius: 16, padding: 20 }}>
+          {!magicMode ? (
+            <button type="button" onClick={() => setMagicMode(true)} style={{ width: '100%', background: 'none', border: 'none', color: '#fbbf24', fontWeight: 700, fontSize: 13, cursor: 'pointer', padding: 0 }}>
+              ✉️ Or email me a sign-in link (no password)
+            </button>
+          ) : magicSent ? (
+            <div style={{ textAlign: 'center', color: '#a7f3d0', fontSize: 13, lineHeight: 1.6 }}>
+              📬 Check <strong>{magicEmail}</strong> for a sign-in link — it'll bring you straight to your account.
+            </div>
           ) : (
-            <div style={{ fontSize: 12, color: 'rgba(255,255,255,.3)' }}>Press “Sign In” to run diagnostics…</div>
+            <form onSubmit={sendMagicLink}>
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,.6)', marginBottom: 6 }}>Email address</label>
+              <input type="email" value={magicEmail} onChange={e => setMagicEmail(e.target.value.trim())} autoComplete="email" placeholder="you@example.com" style={{ ...inp, marginBottom: 10 }} />
+              {magicError && <div style={{ color: '#fca5a5', fontSize: 12, marginBottom: 10 }}>⚠️ {magicError}</div>}
+              <button type="submit" disabled={magicLoading} style={{ width: '100%', padding: '12px', background: 'rgba(251,191,36,.15)', border: '1px solid rgba(251,191,36,.4)', borderRadius: 10, color: '#fbbf24', fontWeight: 700, fontSize: 13, cursor: magicLoading ? 'not-allowed' : 'pointer' }}>
+                {magicLoading ? 'Sending…' : 'Send sign-in link'}
+              </button>
+            </form>
           )}
         </div>
+
+        {/* Dev/preview-only diagnostics — was unconditionally rendered on
+            the production sign-in page for every visitor (Phase O finding):
+            leaked Supabase URL/anon-key-configured state, auth error detail,
+            session/cookie info to anyone who attempted to sign in. Never
+            shown once NODE_ENV is production. */}
+        {process.env.NODE_ENV !== 'production' && (
+          <div style={{ marginTop: 16, background: 'rgba(0,0,0,.4)', border: '1px solid rgba(255,255,255,.1)', borderRadius: 12, padding: '12px 14px' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,.45)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 8 }}>
+              🐞 Test Login Debug (dev/preview only)
+            </div>
+            {debug ? (
+              <pre style={{ margin: 0, color: '#a7f3d0', fontSize: 11, lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+{JSON.stringify(debug, null, 2)}
+              </pre>
+            ) : (
+              <div style={{ fontSize: 12, color: 'rgba(255,255,255,.3)' }}>Press “Sign In” to run diagnostics…</div>
+            )}
+          </div>
+        )}
 
         <p style={{ textAlign: 'center', marginTop: 18, fontSize: 13, color: 'rgba(255,255,255,.25)' }}>
           Food business?{' '}

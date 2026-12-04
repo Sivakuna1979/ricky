@@ -15,6 +15,21 @@ export function GoLiveVan({ van }: any) {
   const watchRef = useRef<any>(null)
   const lastSentRef = useRef(0)
   const wakeLockRef = useRef<any>(null)
+  const [stops, setStops] = useState<any[]>([])
+
+  // Cheap "sat-nav": today's route session stops in order, with a
+  // one-tap hand-off to Google Maps directions for whichever is next —
+  // not real turn-by-turn, but enough for a new driver to never wonder
+  // "where am I going after this one?".
+  useEffect(() => {
+    const today = new Date().toISOString().slice(0, 10)
+    fetch(`/api/routes/sessions?van_id=${van.id}&date=${today}`)
+      .then(r => r.json())
+      .then(session => setStops(session?.stops ?? []))
+      .catch(() => setStops([]))
+  }, [van.id])
+
+  const nextStop = stops.find((s: any) => s.status === 'pending')
 
   const goLive = async () => {
     setError('')
@@ -106,6 +121,28 @@ export function GoLiveVan({ van }: any) {
         </>
       )}
       {error && <div style={{ fontSize:13, fontWeight:700, color:'#ef4444', marginTop:8 }}>⚠️ {error}</div>}
+      {stops.length > 0 && (
+        <div style={{ marginTop:12, borderTop:'1px solid #e5e7eb', paddingTop:12 }}>
+          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:8, gap:10, flexWrap:'wrap' }}>
+            <div style={{ fontSize:12, fontWeight:800, color:'#374151' }}>🗺️ Today's stops</div>
+            {nextStop && (
+              <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(nextStop.location_name)}`} target="_blank" rel="noopener noreferrer"
+                style={{ padding:'6px 12px', borderRadius:8, background:'#eef2ff', border:'1px solid #c7d2fe', color:'#4338ca', fontSize:12, fontWeight:700, textDecoration:'none' }}>
+                🧭 Navigate to next stop
+              </a>
+            )}
+          </div>
+          {stops.map((s: any, i: number) => (
+            <div key={s.id ?? i} style={{ display:'flex', alignItems:'center', gap:8, padding:'5px 0', fontSize:12 }}>
+              <span>{s.status === 'departed' ? '✅' : s.status === 'arrived' ? '📍' : '⏳'}</span>
+              <span style={{ color: s.status === 'departed' ? '#9ca3af' : '#374151', fontWeight: s.status === 'arrived' ? 800 : 500, textDecoration: s.status === 'departed' ? 'line-through' : 'none' }}>
+                {s.location_name}
+              </span>
+              <span style={{ color:'#9ca3af' }}>{s.scheduled_arrival}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

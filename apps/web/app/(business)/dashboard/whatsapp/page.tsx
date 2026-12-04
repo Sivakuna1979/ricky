@@ -70,7 +70,7 @@ export default function WhatsAppPage() {
         .wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
         .topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
         .sidebar{width:220px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;padding:16px 10px;min-height:calc(100vh - 56px)}
-        .main{flex:1;padding:24px;max-width:640px}
+        .main{flex:1;min-width:0;padding:24px;max-width:640px}
         .body{display:flex;flex:1}
         .bottom{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;z-index:100;padding:8px 10px 18px;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:14px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
         .bottom::-webkit-scrollbar,.biz-bottom::-webkit-scrollbar{display:none}
@@ -147,9 +147,9 @@ export default function WhatsAppPage() {
               </div>
             ) : (
               <div style={{ background:'#fff', borderRadius:14, padding:20, boxShadow:'0 1px 3px rgba(0,0,0,0.07)' }}>
-                <div style={{ display:'flex', gap:12, marginBottom:16 }}>
+                <div style={{ display:'flex', flexWrap:'wrap', gap:8, marginBottom:16 }}>
                   {['🤖 AI reads every order', '⚡ Instant confirmations', '📦 Straight to your Orders'].map(t => (
-                    <div key={t} style={{ flex:1, background:'#f9fafb', borderRadius:10, padding:'10px 8px', fontSize:12, fontWeight:700, color:'#444', textAlign:'center' }}>{t}</div>
+                    <div key={t} style={{ flex:'1 1 120px', background:'#f9fafb', borderRadius:10, padding:'10px 8px', fontSize:12, fontWeight:700, color:'#444', textAlign:'center' }}>{t}</div>
                   ))}
                 </div>
                 <div style={{ fontWeight:800, fontSize:15, color:'#111', marginBottom:4 }}>Get it set up — free, done for you</div>

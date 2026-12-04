@@ -6,6 +6,9 @@ import { useWakeLock } from '@/lib/useWakeLock'
 import { sortCategories } from '@/lib/categoryOrder'
 import { speakAnnouncement } from '@/lib/speak'
 import { shortOrderNumber } from '@/lib/orderNumber'
+import { CurrentStopBanner } from '@/components/routes/CurrentStopBanner'
+import { PosLoyaltyWidget } from '@/components/crm/PosLoyaltyWidget'
+import { useStripeTerminal } from '@/lib/pos/useStripeTerminal'
 
 // Never lose a completed sale to a dropped connection: if the till can't
 // reach the server, the sale is saved here and retried automatically once
@@ -43,6 +46,8 @@ export default function PosPage() {
   const [cart, setCart]           = useState<Record<string, number>>({})
   const [customerName, setCustomerName] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [discountCode, setDiscountCode] = useState('')
   const [servedBy, setServedBy]   = useState('')
   const [paymentMethod, setPaymentMethod] = useState<'cash_at_van' | 'card_at_van'>('cash_at_van')
   const [cashTendered, setCashTendered] = useState('')
@@ -57,6 +62,15 @@ export default function PosPage() {
   const [voiceOn, setVoiceOn] = useState(true)
   const [offlineQueue, setOfflineQueue] = useState<any[]>([])
   const [syncing, setSyncing] = useState(false)
+  const [pickupStopId, setPickupStopId] = useState<string | null>(null)
+  // L-B — Stripe Terminal. `terminalReady` reflects the current van having
+  // a real, connected Stripe Terminal location set up in Integrations; a
+  // business that hasn't connected Stripe Terminal sees no change at all
+  // to the existing cash/card-label flow below.
+  const [terminalReady, setTerminalReady] = useState(false)
+  const [terminalLabel, setTerminalLabel] = useState<string | null>(null)
+  const [useSimulatedReader, setUseSimulatedReader] = useState(false)
+  const [chargingCard, setChargingCard] = useState(false)
   const channelRef = useRef<any>(null)
   const announcedRef = useRef<Set<string>>(new Set())
   const firstReadyFetchRef = useRef(true)
@@ -112,7 +126,19 @@ export default function PosPage() {
   useEffect(() => {
     const saved = localStorage.getItem('pos-voice-collection')
     if (saved != null) setVoiceOn(saved === '1')
+    const savedSim = localStorage.getItem('pos-terminal-simulated')
+    if (savedSim != null) setUseSimulatedReader(savedSim === '1')
   }, [])
+
+  // L-B — re-checked every time the selected van changes (each van can
+  // have its own Stripe Terminal location, or none at all).
+  useEffect(() => {
+    if (!vanId) { setTerminalReady(false); return }
+    fetch(`/api/pos/terminal/status?van_id=${vanId}`).then(r => r.json()).then(d => {
+      setTerminalReady(Boolean(d.ready))
+      setTerminalLabel(d.terminal_label ?? null)
+    }).catch(() => setTerminalReady(false))
+  }, [vanId])
   useEffect(() => {
     voiceOnRef.current = voiceOn
     localStorage.setItem('pos-voice-collection', voiceOn ? '1' : '0')
@@ -255,8 +281,14 @@ export default function PosPage() {
 
   const handOver = async (orderId: string) => {
     setHandingOver(orderId)
-    const supabase = createClient()
-    await supabase.from('orders').update({ status: 'collected', collected_at: new Date().toISOString() }).eq('id', orderId)
+    // Phase I audit finding: this used to update the order directly from
+    // the browser, silently bypassing PATCH /api/orders/[id]/status — the
+    // one place stock deduction (Phase C8) and now loyalty earning/CRM
+    // tracking (Phase I) are triggered. Routing through the API instead
+    // fixes both in one change.
+    await fetch(`/api/orders/${orderId}/status`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'collected' }),
+    })
     setHandingOver(null)
   }
 
@@ -319,6 +351,12 @@ export default function PosPage() {
     return next
   })
 
+  // L-B — a no-op hook (status stays 'unavailable') for any business that
+  // hasn't connected Stripe Terminal, so this line changes nothing for
+  // the vast majority of installs.
+  const terminal = useStripeTerminal({ ready: terminalReady, simulated: useSimulatedReader })
+  useEffect(() => { localStorage.setItem('pos-terminal-simulated', useSimulatedReader ? '1' : '0') }, [useSimulatedReader])
+
   const tendered = paymentMethod === 'cash_at_van' ? Number(cashTendered) || 0 : null
   const changeDue = tendered != null ? Math.max(0, tendered - cartTotal) : null
   const shortBy = tendered != null && tendered < cartTotal ? cartTotal - tendered : 0
@@ -346,9 +384,12 @@ export default function PosPage() {
       payment_method: paymentMethod,
       customer_name: customerName || undefined,
       customer_email: customerEmail || undefined,
+      customer_phone: customerPhone || undefined,
+      discount_code: discountCode || undefined,
       served_by: servedBy || undefined,
       cash_tendered: paymentMethod === 'cash_at_van' ? tendered ?? undefined : undefined,
       discount_amount: dealPricing.discount || undefined,
+      pickup_stop_id: pickupStopId || undefined,
       items: cartLines.map(i => ({ menu_item_id: i.id, name: i.name, price: i.price, quantity: cart[i.id], item_total: i.price * cart[i.id] })),
     }
     try {
@@ -366,13 +407,17 @@ export default function PosPage() {
       clearTimeout(timeoutId)
       const data = await res.json().catch(() => ({}))
       if (!res.ok) { setError(data.error?.formErrors?.join?.(', ') ?? data.error ?? 'Could not complete the sale'); setPlacing(false); return }
-      setLastSale({ id: data.id, order_number: data.order_number, total: cartTotal, count: cartCount })
-      setRecentSales(s => [{ id: data.id, order_number: data.order_number, guest_name: data.guest_name, total: cartTotal, created_at: data.created_at, source: 'pos' }, ...s])
+      // Phase I — the server may have applied a promo/voucher code
+      // on top of the till's own deal discount, so its returned total is
+      // authoritative, not the client-computed cartTotal.
+      const finalTotal = data.total ?? cartTotal
+      setLastSale({ id: data.id, order_number: data.order_number, total: finalTotal, count: cartCount })
+      setRecentSales(s => [{ id: data.id, order_number: data.order_number, guest_name: data.guest_name, total: finalTotal, created_at: data.created_at, source: 'pos' }, ...s])
       channelRef.current?.send({
         type: 'broadcast', event: 'sale_complete',
         payload: { order_number: data.order_number, total: cartTotal, changeDue },
       })
-      setCart({}); setCustomerName(''); setCustomerEmail(''); setCashTendered('')
+      setCart({}); setCustomerName(''); setCustomerEmail(''); setCustomerPhone(''); setDiscountCode(''); setCashTendered('')
     } catch {
       // No connection at all (or too slow to matter) — never lose a
       // completed sale: queue it locally, keep serving customers, and sync
@@ -387,9 +432,40 @@ export default function PosPage() {
         type: 'broadcast', event: 'sale_complete',
         payload: { order_number: 'Pending sync', total: cartTotal, changeDue },
       })
-      setCart({}); setCustomerName(''); setCustomerEmail(''); setCashTendered('')
+      setCart({}); setCustomerName(''); setCustomerEmail(''); setCustomerPhone(''); setDiscountCode(''); setCashTendered('')
     }
     setPlacing(false)
+  }
+
+  // L-B — the real Stripe Terminal path. Only ever called when
+  // `terminalReady && terminal.status === 'connected'` (see the payment
+  // buttons below) — completeSale() above is completely untouched and
+  // still handles every cash sale and every card_at_van sale at a van
+  // with no Stripe Terminal connected.
+  const chargeViaTerminal = async () => {
+    if (!cartLines.length || !vanId) return
+    setChargingCard(true); setError('')
+    const payload = {
+      van_id: vanId,
+      customer_name: customerName || undefined,
+      customer_email: customerEmail || undefined,
+      customer_phone: customerPhone || undefined,
+      discount_code: discountCode || undefined,
+      served_by: servedBy || undefined,
+      discount_amount: dealPricing.discount || undefined,
+      pickup_stop_id: pickupStopId || undefined,
+      items: cartLines.map(i => ({ menu_item_id: i.id, name: i.name, price: i.price, quantity: cart[i.id], item_total: i.price * cart[i.id] })),
+    }
+    const result = await terminal.chargeCard(payload)
+    if (!result.ok) {
+      setError(result.error ?? 'Card payment failed.')
+      setChargingCard(false)
+      return
+    }
+    setLastSale({ id: result.orderId, order_number: null, total: cartTotal, count: cartCount, terminalCharge: true })
+    channelRef.current?.send({ type: 'broadcast', event: 'sale_complete', payload: { order_number: 'Card payment', total: cartTotal, changeDue: 0 } })
+    setCart({}); setCustomerName(''); setCustomerEmail(''); setCustomerPhone(''); setDiscountCode('')
+    setChargingCard(false)
   }
 
   const inp = { padding: '10px 12px', borderRadius: 10, border: '1px solid #e5e7eb', fontSize: 14, outline: 'none', boxSizing: 'border-box' as const }
@@ -401,11 +477,11 @@ export default function PosPage() {
         .wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
         .topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
         .sidebar{width:200px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;padding:16px 10px;min-height:calc(100vh - 56px)}
-        .main{flex:1;padding:20px;display:flex;gap:20px;align-items:flex-start}
+        .main{flex:1;min-width:0;padding:20px;display:flex;gap:20px;align-items:flex-start}
         .body{display:flex;flex:1}
         .bottom{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;z-index:100;padding:8px 10px 18px;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:14px}
         .bottom::-webkit-scrollbar{display:none}
-        @media(max-width:800px){.sidebar{display:none}.main{padding:12px;padding-bottom:90px;flex-direction:column}.bottom{display:flex;justify-content:flex-start}}
+        @media(max-width:800px){.sidebar{display:none}.main{padding:12px;padding-bottom:90px;flex-direction:column}.pos-cart{width:100%!important;position:static!important}.bottom{display:flex;justify-content:flex-start}}
       `}</style>
       <div className="wrap">
         <div className="topbar">
@@ -491,6 +567,9 @@ export default function PosPage() {
                       </button>
                     </div>
                   )}
+
+                  <CurrentStopBanner vanId={vanId} onStopChange={setPickupStopId} />
+                  <PosLoyaltyWidget onVoucherIssued={(code) => setDiscountCode(code)} />
 
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                     <h1 style={{ fontSize: 20, fontWeight: 800, margin: 0, color: '#111' }}>🧾 Till — {van?.name}</h1>
@@ -581,12 +660,12 @@ export default function PosPage() {
                 </div>
 
                 {/* ── Cart / checkout ── */}
-                <div style={{ width: 340, flexShrink: 0, background: '#fff', borderRadius: 14, padding: 18, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', position: 'sticky', top: 76 }}>
+                <div className="pos-cart" style={{ width: 340, maxWidth: '100%', boxSizing: 'border-box', flexShrink: 0, background: '#fff', borderRadius: 14, padding: 18, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', position: 'sticky', top: 76 }}>
                   {lastSale ? (
                     <div style={{ textAlign: 'center', padding: '20px 0' }}>
                       <div style={{ fontSize: 40, marginBottom: 10 }}>{lastSale.offline ? '📴' : '🍳'}</div>
-                      <div style={{ fontWeight: 800, fontSize: 17, color: lastSale.offline ? '#b45309' : '#059669', marginBottom: 4 }}>{lastSale.offline ? 'Saved offline — payment taken' : 'Payment taken — now preparing'}</div>
-                      <div style={{ fontSize: 13, color: '#666', marginBottom: 2 }}>{lastSale.offline ? 'No connection right now' : `Order #${lastSale.order_number}`}</div>
+                      <div style={{ fontWeight: 800, fontSize: 17, color: lastSale.offline ? '#b45309' : '#059669', marginBottom: 4 }}>{lastSale.offline ? 'Saved offline — payment taken' : lastSale.terminalCharge ? 'Card charged — now preparing' : 'Payment taken — now preparing'}</div>
+                      <div style={{ fontSize: 13, color: '#666', marginBottom: 2 }}>{lastSale.offline ? 'No connection right now' : lastSale.order_number ? `Order #${lastSale.order_number}` : 'Verified by Stripe Terminal'}</div>
                       <div style={{ fontSize: 11, color: '#999', marginBottom: 2 }}>{lastSale.offline ? 'This sale will sync to the kitchen and your records automatically once back online.' : 'It\'ll show on the Kitchen screen, then land in "Ready for Pickup" above once made.'}</div>
                       <div style={{ fontSize: 22, fontWeight: 900, color: '#111', margin: '10px 0' }}>£{lastSale.total.toFixed(2)}</div>
                       {lastSale.id && (
@@ -640,12 +719,31 @@ export default function PosPage() {
 
                       <input value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder="Customer name (optional)" style={{ ...inp, width: '100%', marginBottom: 8 }} />
                       <input value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} type="email" placeholder="Email — for emailed receipt (optional)" style={{ ...inp, width: '100%', marginBottom: 8 }} />
+                      <input value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} placeholder="Phone — for loyalty (optional)" style={{ ...inp, width: '100%', marginBottom: 8 }} />
+                      <input value={discountCode} onChange={e => setDiscountCode(e.target.value.toUpperCase())} placeholder="Promo/voucher code (optional)" style={{ ...inp, width: '100%', marginBottom: 8 }} />
                       <input value={servedBy} onChange={e => setServedBy(e.target.value)} placeholder="Served by (optional)" style={{ ...inp, width: '100%', marginBottom: 10 }} />
 
                       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
                         <button onClick={() => setPaymentMethod('cash_at_van')} style={{ flex: 1, padding: '10px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 13, border: paymentMethod === 'cash_at_van' ? '2px solid #0e7490' : '1px solid #e5e7eb', background: paymentMethod === 'cash_at_van' ? '#ecfeff' : '#fff', color: paymentMethod === 'cash_at_van' ? '#0e7490' : '#555' }}>💷 Cash</button>
                         <button onClick={() => setPaymentMethod('card_at_van')} style={{ flex: 1, padding: '10px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 13, border: paymentMethod === 'card_at_van' ? '2px solid #0e7490' : '1px solid #e5e7eb', background: paymentMethod === 'card_at_van' ? '#ecfeff' : '#fff', color: paymentMethod === 'card_at_van' ? '#0e7490' : '#555' }}>💳 Card</button>
                       </div>
+
+                      {/* L-B — only shown at all when this van has a real,
+                          connected Stripe Terminal set up; otherwise Card
+                          behaves exactly as it always has (a staff-recorded
+                          label, "Complete Sale" below). */}
+                      {paymentMethod === 'card_at_van' && terminalReady && (
+                        <div style={{ marginBottom: 12, padding: '8px 10px', borderRadius: 8, background: terminal.status === 'connected' ? '#ecfdf5' : '#fef3c7', fontSize: 12, fontWeight: 700, color: terminal.status === 'connected' ? '#059669' : '#92400e' }}>
+                          {terminal.status === 'connected' && `🟢 ${terminalLabel ?? 'Card reader'} connected`}
+                          {terminal.status === 'connecting' && '🟡 Connecting to card reader…'}
+                          {terminal.status === 'loading' && '🟡 Starting card reader…'}
+                          {terminal.status === 'error' && '🔴 Card reader unavailable — check Integrations'}
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, fontWeight: 600, cursor: 'pointer' }}>
+                            <input type="checkbox" checked={useSimulatedReader} onChange={e => setUseSimulatedReader(e.target.checked)} />
+                            Use test (simulated) reader
+                          </label>
+                        </div>
+                      )}
 
                       {paymentMethod === 'cash_at_van' && (
                         <div style={{ marginBottom: 12 }}>
@@ -675,10 +773,17 @@ export default function PosPage() {
 
                       {error && <div style={{ fontSize: 12, color: '#ef4444', fontWeight: 700, marginBottom: 8 }}>⚠️ {error}</div>}
 
-                      <button onClick={completeSale} disabled={!cartLines.length || placing || (paymentMethod === 'cash_at_van' && shortBy > 0)}
-                        style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: '#059669', color: '#fff', fontWeight: 800, fontSize: 15, cursor: 'pointer', opacity: (!cartLines.length || placing || (paymentMethod === 'cash_at_van' && shortBy > 0)) ? 0.5 : 1 }}>
-                        {placing ? 'Processing…' : `✅ Complete Sale · £${cartTotal.toFixed(2)}`}
-                      </button>
+                      {paymentMethod === 'card_at_van' && terminalReady ? (
+                        <button onClick={chargeViaTerminal} disabled={!cartLines.length || chargingCard || terminal.status !== 'connected'}
+                          style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: '#059669', color: '#fff', fontWeight: 800, fontSize: 15, cursor: 'pointer', opacity: (!cartLines.length || chargingCard || terminal.status !== 'connected') ? 0.5 : 1 }}>
+                          {chargingCard ? '💳 Tap or insert card…' : `💳 Charge Card · £${cartTotal.toFixed(2)}`}
+                        </button>
+                      ) : (
+                        <button onClick={completeSale} disabled={!cartLines.length || placing || (paymentMethod === 'cash_at_van' && shortBy > 0)}
+                          style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: '#059669', color: '#fff', fontWeight: 800, fontSize: 15, cursor: 'pointer', opacity: (!cartLines.length || placing || (paymentMethod === 'cash_at_van' && shortBy > 0)) ? 0.5 : 1 }}>
+                          {placing ? 'Processing…' : `✅ Complete Sale · £${cartTotal.toFixed(2)}`}
+                        </button>
+                      )}
 
                       {vanId && (
                         <>

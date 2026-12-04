@@ -407,7 +407,7 @@ export default function MenuPage() {
         .biz-wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
         .biz-topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
         .biz-sidebar{width:220px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;padding:16px 10px;min-height:calc(100vh - 56px)}
-        .biz-main{flex:1;padding:24px;max-width:860px}
+        .biz-main{flex:1;min-width:0;padding:24px;max-width:860px}
         .biz-body{display:flex;flex:1}
         .biz-bottom{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;z-index:100;padding:8px 10px 18px;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:14px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
         .bottom::-webkit-scrollbar,.biz-bottom::-webkit-scrollbar{display:none}
@@ -452,8 +452,8 @@ export default function MenuPage() {
             {/* Deals — "any N for £X" mix-and-match pricing, applied automatically at the till */}
             {!loading && vanId && (
               <div style={{ background:'#fff', borderRadius:14, padding:'18px 20px', marginBottom:20, boxShadow:'0 1px 3px rgba(0,0,0,0.07)' }}>
-                <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom: deals.length ? 14 : 4 }}>
-                  <div>
+                <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:10, marginBottom: deals.length ? 14 : 4 }}>
+                  <div style={{ flex:'1 1 170px', minWidth:0 }}>
                     <h2 style={{ fontSize:15, fontWeight:800, color:'#111', margin:0 }}>🏷️ Deals</h2>
                     <p style={{ fontSize:12, color:'#888', margin:'2px 0 0' }}>e.g. "any 3 sauces for £1" — applies automatically at the POS till</p>
                   </div>
@@ -535,18 +535,23 @@ export default function MenuPage() {
                 <div key={cat} style={{ background:'#fff', borderRadius:14, padding:'18px 20px', marginBottom:16, boxShadow:'0 1px 3px rgba(0,0,0,0.07)' }}>
                   <h2 style={{ fontSize:14, fontWeight:700, color:'#f97316', textTransform:'uppercase', letterSpacing:'0.05em', margin:'0 0 14px', borderBottom:'1px solid #f3f4f6', paddingBottom:10 }}>{cat}</h2>
                   {catItems.map(item => (
-                    <div key={item.id} style={{ display:'flex', alignItems:'center', gap:12, padding:'10px 0', borderBottom:'1px solid #f9fafb' }}>
-                      <div style={{ flex:1 }}>
-                        <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                    <div key={item.id} style={{ display:'flex', alignItems:'center', flexWrap:'wrap', gap:'6px 12px', padding:'10px 0', borderBottom:'1px solid #f9fafb' }}>
+                      {/* On a phone the name keeps its own line and the price and
+                          buttons drop underneath, instead of squeezing the name
+                          into a one-word-wide column. */}
+                      <div style={{ flex:'1 1 170px', minWidth:0 }}>
+                        <div style={{ display:'flex', alignItems:'center', flexWrap:'wrap', gap:'2px 8px' }}>
                           <span style={{ fontWeight:700, fontSize:15, color:'#111' }}>{item.name}</span>
                           {!item.available && <span style={{ fontSize:11, padding:'1px 8px', borderRadius:10, background:'#fee2e2', color:'#991b1b', fontWeight:600 }}>Unavailable</span>}
                         </div>
                         {item.description && <div style={{ fontSize:12, color:'#888', marginTop:2 }}>{item.description}</div>}
                       </div>
+                      <div style={{ display:'flex', alignItems:'center', gap:10, marginLeft:'auto', flexShrink:0 }}>
                       <div style={{ fontWeight:800, fontSize:16, color:'#059669', flexShrink:0 }}>£{(item.price ?? 0).toFixed(2)}</div>
                       <button onClick={() => toggle(item)} title={item.available ? 'Mark unavailable' : 'Mark available'} style={{ background:'none', border:'none', cursor:'pointer', fontSize:18, padding:'4px' }}>{item.available ? '✅' : '❌'}</button>
                       <button onClick={() => openEdit(item)} style={{ background:'#f3f4f6', border:'none', cursor:'pointer', padding:'6px 12px', borderRadius:8, fontSize:12, fontWeight:600, color:'#555' }}>Edit</button>
                       <button onClick={() => del(item.id)} style={{ background:'none', border:'none', cursor:'pointer', color:'#ef4444', fontSize:18, padding:'4px' }}>🗑</button>
+                      </div>
                     </div>
                   ))}
                 </div>

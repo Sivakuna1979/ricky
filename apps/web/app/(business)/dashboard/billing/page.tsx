@@ -2,7 +2,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { FOODTAXI_MONTHLY_PRICE_GBP, FOODTAXI_TRIAL_DAYS } from '@/lib/subscriptionConfig'
-import { computeHasAccess, trialDaysRemaining } from '@/lib/subscriptionAccess'
+import { computeHasAccess, trialDaysRemaining, embeddedSubscription } from '@/lib/subscriptionAccess'
 import { StartSubscriptionButton, ManageSubscriptionButton } from '@/components/billing/SubscriptionActions'
 
 export const dynamic = 'force-dynamic'
@@ -44,7 +44,13 @@ export default async function BillingPage({ searchParams }: { searchParams: { ex
   } catch (_e) {}
   if (!business) redirect('/register/business')
 
-  const sub = (business.subscriptions as any)?.[0] ?? null
+  let sub: any = embeddedSubscription(business.subscriptions)
+  if (!sub) {
+    const { data } = await supabase.from('subscriptions')
+      .select('status, trial_ends_at, current_period_end, grandfathered, cancelled_at, stripe_subscription_id')
+      .eq('business_id', business.id).maybeSingle()
+    sub = data ?? null
+  }
   const status = sub?.status ?? null
   const hasAccess = computeHasAccess(sub)
   const isTrialing = status === 'trialing' && !sub?.grandfathered
@@ -98,7 +104,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { ex
         .biz-wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
         .biz-topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
         .biz-sidebar{width:220px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;padding:16px 10px;min-height:calc(100vh - 56px)}
-        .biz-main{flex:1;padding:24px;overflow-x:hidden;max-width:700px}
+        .biz-main{flex:1;min-width:0;padding:24px;overflow-x:hidden;max-width:700px}
         .biz-body{display:flex;flex:1}
         .pub-site-link{display:inline-block}@media(max-width:700px){.biz-sidebar{display:none}.biz-main{padding:16px 14px 90px}.pub-site-link{display:none}}
       `}</style>

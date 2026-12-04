@@ -1,21 +1,51 @@
 // @ts-nocheck
 'use client'
 
-import { useState, useEffect, Suspense } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-function ResetPasswordForm() {
+export default function ResetPasswordPage() {
   const [password, setPassword]   = useState('')
   const [confirm, setConfirm]     = useState('')
   const [loading, setLoading]     = useState(false)
   const [done, setDone]           = useState(false)
   const [error, setError]         = useState('')
-  const searchParams              = useSearchParams()
+  const [ready, setReady]         = useState(false)
+  const [linkDead, setLinkDead]   = useState(false)
 
   useEffect(() => {
-    // Supabase sends access_token + refresh_token as hash params
-    // The browser client picks them up automatically
+    // Reset links (see lib/supabase/recovery.ts) arrive with the session in
+    // the URL fragment: #access_token=…&refresh_token=…&type=recovery. The
+    // app's client is PKCE-only and refuses to read that by itself, so the
+    // session is set here by hand. An expired or reused link arrives with
+    // error_description instead.
+    const query = new URLSearchParams(window.location.search)
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const accessToken = hash.get('access_token')
+    const refreshToken = hash.get('refresh_token')
+    const supabase = createClient()
+    ;(async () => {
+      try {
+        if (query.get('error_description') || hash.get('error_description')) { setLinkDead(true); return }
+        if (accessToken && refreshToken) {
+          const { error: sessionError } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+          // Don't leave live tokens sitting in the address bar / history.
+          window.history.replaceState(null, '', window.location.pathname)
+          if (sessionError) setLinkDead(true)
+          return
+        }
+        // No tokens in the URL: fine if already signed in (or an older
+        // ?code= link opened in the browser that requested it, which the
+        // client exchanges itself while initialising) — otherwise there is
+        // nothing to reset with.
+        const { data } = await supabase.auth.getSession()
+        if (!data?.session) setLinkDead(true)
+      } catch {
+        setLinkDead(true)
+      } finally {
+        setReady(true)
+      }
+    })()
   }, [])
 
   const submit = async (e: React.FormEvent) => {
@@ -52,6 +82,16 @@ function ResetPasswordForm() {
             <div style={{ color:'#6ee7b7', fontWeight:700, fontSize:16, marginBottom:8 }}>Password updated!</div>
             <div style={{ color:'rgba(255,255,255,.5)', fontSize:14 }}>Redirecting you to sign in…</div>
           </div>
+        ) : linkDead ? (
+          <div style={{ background:'rgba(239,68,68,.12)', border:'1px solid rgba(239,68,68,.35)', borderRadius:14, padding:'24px', textAlign:'center' }}>
+            <div style={{ color:'#fca5a5', fontWeight:700, fontSize:16, marginBottom:8 }}>This reset link no longer works</div>
+            <div style={{ color:'rgba(255,255,255,.5)', fontSize:14, lineHeight:1.6 }}>
+              Reset links can only be used once and expire after a while. Request a new one and use the newest email.
+            </div>
+            <a href="/forgot-password" style={{ display:'inline-block', marginTop:20, padding:'12px 24px', borderRadius:50, background:'linear-gradient(135deg,#fbbf24,#f59e0b)', color:'#0a0a14', fontWeight:800, fontSize:14, textDecoration:'none' }}>
+              Send me a new link
+            </a>
+          </div>
         ) : (
           <form onSubmit={submit} style={{ background:'rgba(255,255,255,.05)', border:'1px solid rgba(255,255,255,.1)', borderRadius:16, padding:28 }}>
             {error && (
@@ -69,9 +109,9 @@ function ResetPasswordForm() {
               <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Repeat your new password" autoComplete="new-password"
                 style={{ width:'100%', padding:'12px 14px', background:'rgba(255,255,255,.08)', border:'1px solid rgba(255,255,255,.15)', borderRadius:10, color:'#fff', fontSize:15, outline:'none', boxSizing:'border-box' }} />
             </div>
-            <button type="submit" disabled={loading}
-              style={{ width:'100%', padding:'14px', background:'linear-gradient(135deg,#fbbf24,#f59e0b)', border:'none', borderRadius:50, color:'#0a0a14', fontWeight:800, fontSize:15, cursor: loading ? 'wait' : 'pointer', opacity: loading ? 0.7 : 1, fontFamily:'inherit' }}>
-              {loading ? 'Updating…' : 'Set New Password'}
+            <button type="submit" disabled={loading || !ready}
+              style={{ width:'100%', padding:'14px', background:'linear-gradient(135deg,#fbbf24,#f59e0b)', border:'none', borderRadius:50, color:'#0a0a14', fontWeight:800, fontSize:15, cursor: (loading || !ready) ? 'wait' : 'pointer', opacity: (loading || !ready) ? 0.7 : 1, fontFamily:'inherit' }}>
+              {!ready ? 'Verifying link…' : loading ? 'Updating…' : 'Set New Password'}
             </button>
             <div style={{ textAlign:'center', marginTop:18 }}>
               <a href="/login" style={{ fontSize:13, color:'rgba(255,255,255,.35)', textDecoration:'none' }}>← Back to Sign In</a>
@@ -80,13 +120,5 @@ function ResetPasswordForm() {
         )}
       </div>
     </div>
-  )
-}
-
-export default function ResetPasswordPage() {
-  return (
-    <Suspense fallback={<div style={{ minHeight:'100vh', background:'#0a0a14' }} />}>
-      <ResetPasswordForm />
-    </Suspense>
   )
 }

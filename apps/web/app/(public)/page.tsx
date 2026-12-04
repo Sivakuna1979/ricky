@@ -340,7 +340,7 @@ function SectionEvents() {
         </div>
 
         {/* Features + CTA */}
-        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:32, alignItems:'center' }}>
+        <div className="ft-event-split" style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:32, alignItems:'center' }}>
           <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
             {[
               ['✅', 'Free to enquire — no payment upfront'],
@@ -374,7 +374,7 @@ function SectionEvents() {
 
       <style>{`
         @media(max-width:700px){
-          #book-event div[style*="grid-template-columns:1fr 1fr"]{grid-template-columns:1fr!important}
+          #book-event .ft-event-split{grid-template-columns:1fr!important}
         }
       `}</style>
     </section>

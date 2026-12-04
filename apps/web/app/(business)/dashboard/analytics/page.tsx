@@ -2,6 +2,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { AnalyticsDashboard } from '@/components/analytics/AnalyticsDashboard'
+import { CustomerFunnelWidget } from '@/components/analytics/CustomerFunnelWidget'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Analytics — FoodTaxi' }
@@ -55,7 +56,7 @@ export default async function AnalyticsPage() {
         .biz-wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
         .biz-topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
         .biz-sidebar{width:220px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;padding:16px 10px;min-height:calc(100vh - 56px)}
-        .biz-main{flex:1;padding:24px;overflow-x:hidden;max-width:900px}
+        .biz-main{flex:1;min-width:0;padding:24px;overflow-x:hidden;max-width:900px}
         .biz-body{display:flex;flex:1}
         .pub-site-link{display:inline-block}@media(max-width:700px){.biz-sidebar{display:none}.biz-main{padding:16px 14px 90px}.pub-site-link{display:none}}
       `}</style>
@@ -85,6 +86,7 @@ export default async function AnalyticsPage() {
             <h1 style={{ fontSize:22, fontWeight:800, margin:'0 0 4px', color:'#111' }}>Analytics</h1>
             <p style={{ color:'#888', margin:'0 0 24px', fontSize:13 }}>How your business is performing</p>
             <AnalyticsDashboard businessId={business.id} />
+            <CustomerFunnelWidget businessId={business.id} />
           </div>
         </div>
       </div>

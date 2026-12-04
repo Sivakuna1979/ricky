@@ -129,8 +129,8 @@ function LocationCreator({ onCreated }: { onCreated: () => void }) {
     setSaving(false); setName(''); onCreated()
   }
   return (
-    <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-      <input style={{ ...INPUT, width: 200 }} placeholder="e.g. Main Storage" value={name} onChange={e => setName(e.target.value)} />
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+      <input style={{ ...INPUT, width: 200, maxWidth: '100%', flex: '1 1 140px' }} placeholder="e.g. Main Storage" value={name} onChange={e => setName(e.target.value)} />
       <button style={BTN} onClick={create} disabled={saving}>{saving ? 'Adding…' : 'Add location'}</button>
     </div>
   )

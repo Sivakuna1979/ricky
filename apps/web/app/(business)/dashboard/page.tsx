@@ -3,7 +3,8 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { NewOrderWatcher } from '@/components/orders/NewOrderWatcher'
 import { FOODTAXI_MONTHLY_PRICE_GBP } from '@/lib/subscriptionConfig'
-import { computeHasAccess, trialDaysRemaining } from '@/lib/subscriptionAccess'
+import { computeHasAccess, embeddedSubscription, getSubscriptionState, trialDaysRemaining } from '@/lib/subscriptionAccess'
+import { getFreshVanIds } from '@/lib/tracking/liveness'
 import { OperationsSummary } from '@/components/operations/OperationsSummary'
 
 const PLAN_FEATURES = ['Unlimited Vans', 'QR Menu', 'GPS Tracking', 'Online Orders', 'WhatsApp Ordering', 'POS & Kitchen Display']
@@ -84,6 +85,9 @@ export default async function BusinessDashboardPage() {
     if (rpcBiz) business = rpcBiz
   }
 
+  // A platform admin with no business of their own goes to the admin area,
+  // not the sign-up form. (/admin is guarded separately in middleware.)
+  if (!business && userData?.role === 'super_admin') redirect('/admin')
   if (!business) redirect('/register/business')
 
   const { data: vans } = await supabase
@@ -123,9 +127,13 @@ export default async function BusinessDashboardPage() {
 
   const todaySales    = (todayOrders ?? []).reduce((s, o) => s + (o.total ?? 0), 0)
   const pendingOrders = (todayOrders ?? []).filter(o => ['pending','accepted','preparing'].includes(o.status)).length
-  const liveVans      = (vans ?? []).filter(v => v.tracking_status === 'live').length
+  const freshVanIds   = await getFreshVanIds(supabase, vanIds)
+  const isVanLive     = (v: any) => v.tracking_status === 'live' && freshVanIds.has(v.id)
+  const liveVans      = (vans ?? []).filter(isVanLive).length
 
-  const sub         = (business.subscriptions as any)?.[0] ?? null
+  // Falls back to a direct read when the business row arrived without the
+  // embed (the plain/RPC lookups above) — the same read the middleware gate uses.
+  const sub         = embeddedSubscription(business.subscriptions) ?? await getSubscriptionState(supabase, business.id)
   const subStatus   = sub?.status ?? null
   const trialEnd    = sub?.trial_ends_at ? new Date(sub.trial_ends_at) : null
   const isTrialing  = subStatus === 'trialing' && !sub?.grandfathered
@@ -175,7 +183,7 @@ export default async function BusinessDashboardPage() {
         .biz-wrap{display:flex;flex-direction:column;min-height:100vh;background:#f5f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
         .biz-topbar{background:#fff;border-bottom:1px solid #e5e7eb;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
         .biz-sidebar{width:220px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;padding:16px 10px;min-height:calc(100vh - 56px)}
-        .biz-main{flex:1;padding:24px;overflow-x:hidden;max-width:900px}
+        .biz-main{flex:1;min-width:0;padding:24px;overflow-x:hidden;max-width:900px}
         .biz-body{display:flex;flex:1}
         .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
         .biz-bottom{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;z-index:100;padding:8px 10px 18px;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:14px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
@@ -362,10 +370,10 @@ export default async function BusinessDashboardPage() {
                 <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
                   {(vans ?? []).map(van => (
                     <div key={van.id} style={{ display:'flex', alignItems:'center', gap:12, padding:'12px 14px', borderRadius:10, background:'#f9fafb', border:'1px solid #e5e7eb' }}>
-                      <div style={{ width:10, height:10, borderRadius:'50%', background: van.tracking_status === 'live' ? '#10b981' : '#d1d5db', flexShrink:0 }} />
+                      <div style={{ width:10, height:10, borderRadius:'50%', background: isVanLive(van) ? '#10b981' : '#d1d5db', flexShrink:0 }} />
                       <div style={{ flex:1 }}>
                         <div style={{ fontWeight:700, fontSize:14, color:'#111' }}>{van.name || 'Unnamed Van'}</div>
-                        <div style={{ fontSize:12, color:'#888' }}>{van.van_type || 'Van'} · {van.tracking_status === 'live' ? '🟢 Live' : '⚫ Offline'}</div>
+                        <div style={{ fontSize:12, color:'#888' }}>{van.van_type || 'Van'} · {isVanLive(van) ? '🟢 Live' : '⚫ Offline'}</div>
                       </div>
                       <a href={`/dashboard/vans/${van.id}`} style={{ fontSize:12, color:'#6366f1', fontWeight:600, textDecoration:'none' }}>Edit →</a>
                     </div>

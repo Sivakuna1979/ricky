@@ -3,6 +3,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { waitUntil } from '@vercel/functions'
 import { createAdminClient } from '@/lib/supabase/server'
+import { createHmac, timingSafeEqual } from 'crypto'
+import { log } from '@/lib/logging'
+import { withAiUsageLog } from '@/lib/ai/usageLog'
 
 // ============================================================================
 // WhatsApp Cloud API webhook — fully automatic ordering, MULTI-TENANT and
@@ -28,6 +31,24 @@ export async function GET(req: NextRequest) {
     return new Response(p.get('hub.challenge') ?? '', { status: 200 })
   }
   return new Response('Forbidden', { status: 403 })
+}
+
+// Verifies Meta's X-Hub-Signature-256 header (HMAC-SHA256 over the raw
+// request body, keyed with the Meta App Secret — NOT the per-channel
+// access_token). Passes through unenforced when WHATSAPP_APP_SECRET isn't
+// set yet, so this can be rolled out without silently breaking a
+// deployment that hasn't configured the new secret; once it's set,
+// missing/mismatched signatures are rejected.
+function verifyWhatsAppSignature(rawBody: string, signatureHeader: string | null): boolean {
+  const secret = process.env.WHATSAPP_APP_SECRET
+  if (!secret) return true
+  if (!signatureHeader) return false
+  const expected = createHmac('sha256', secret).update(rawBody, 'utf8').digest('hex')
+  const provided = signatureHeader.startsWith('sha256=') ? signatureHeader.slice(7) : signatureHeader
+  const expectedBuf = Buffer.from(expected, 'hex')
+  const providedBuf = Buffer.from(provided, 'hex')
+  if (expectedBuf.length !== providedBuf.length) return false
+  return timingSafeEqual(expectedBuf, providedBuf)
 }
 
 // Used to silently swallow every failure here, which is how a customer
@@ -218,26 +239,27 @@ WhatsApp message from ${profileName || 'customer'}:
 ${text}`
 }
 
-async function askClaude(admin: any, msgId: string, prompt: string) {
+async function askClaude(admin: any, msgId: string, prompt: string, businessId?: string | null) {
   // Order-reading must be FAST (webhook runs under tight platform limits).
   // Haiku is the same model that powers the proven menu/schedule scanners —
   // 1-3s replies. Opus is the quality fallback if Haiku errors.
-  let message
-  try {
-    await admin.from('whatsapp_messages').update({ outcome: 'ai_haiku' }).eq('id', msgId)
-    message = await client.messages.create({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 1536,
-      messages: [{ role: 'user', content: prompt }],
-    })
-  } catch (e1: any) {
-    await admin.from('whatsapp_messages').update({ outcome: `ai_opus (haiku: ${e1.message})`.slice(0, 120) }).eq('id', msgId)
-    message = await client.messages.create({
-      model: 'claude-opus-4-8',
-      max_tokens: 1536,
-      messages: [{ role: 'user', content: prompt }],
-    })
-  }
+  const message = await withAiUsageLog({ feature: 'whatsapp_webhook_order', requestedModel: 'claude-haiku-4-5-20251001', businessId }, async () => {
+    try {
+      await admin.from('whatsapp_messages').update({ outcome: 'ai_haiku' }).eq('id', msgId)
+      return await client.messages.create({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 1536,
+        messages: [{ role: 'user', content: prompt }],
+      })
+    } catch (e1: any) {
+      await admin.from('whatsapp_messages').update({ outcome: `ai_opus (haiku: ${e1.message})`.slice(0, 120) }).eq('id', msgId)
+      return await client.messages.create({
+        model: 'claude-opus-4-8',
+        max_tokens: 1536,
+        messages: [{ role: 'user', content: prompt }],
+      })
+    }
+  })
   const raw = message.content?.find((b: any) => b.type === 'text')?.text?.trim() ?? '{}'
   return JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? '{}')
 }
@@ -276,7 +298,12 @@ async function sweepStuck(admin: any, channel: any) {
 
 export async function POST(req: NextRequest) {
   try {
-    const payload = await req.json()
+    const rawBody = await req.text()
+    if (!verifyWhatsAppSignature(rawBody, req.headers.get('x-hub-signature-256'))) {
+      log.warn({ scope: 'webhooks.whatsapp', action: 'signature_check', status: 'rejected' })
+      return NextResponse.json({ error: 'Invalid signature' }, { status: 403 })
+    }
+    const payload = JSON.parse(rawBody)
     const admin = await createAdminClient()
 
     for (const entry of payload.entry ?? []) {
@@ -322,7 +349,13 @@ export async function POST(req: NextRequest) {
         }
       }
     }
-  } catch { /* must still 200 */ }
+  } catch (e: any) {
+    // Meta retries aggressively on non-2xx, and this handler already does
+    // its real error handling per-message above — a top-level failure here
+    // is unexpected and worth a log line, but we must still 200 so Meta
+    // doesn't retry-storm us for something that isn't a delivery problem.
+    log.error({ scope: 'webhooks.whatsapp', action: 'process_payload', status: 'error', error: String(e?.message ?? e).slice(0, 300) })
+  }
   return NextResponse.json({ ok: true })
 }
 
@@ -335,7 +368,7 @@ async function notifyOwner(admin: any, channel: any, van: any, order_number: str
     if (!biz?.phone) return
     const to = String(biz.phone).replace(/[^\d]/g, '').replace(/^0/, '44')
     const warn = hasUnresolved ? ' ⚠️ Contains an item we couldn\'t match to your menu — check the price before the customer collects.' : ''
-    await sendWhatsApp(channel, to, `🔔 New FoodTaxi order #${order_number} — £${Number(total).toFixed(2)}${name ? ` from ${name}` : ''}.${warn} Open your dashboard: https://food-taxi.vercel.app/dashboard/orders`)
+    await sendWhatsApp(channel, to, `🔔 New FoodTaxi order #${order_number} — £${Number(total).toFixed(2)}${name ? ` from ${name}` : ''}.${warn} Open your dashboard: ${process.env.NEXT_PUBLIC_APP_URL ?? 'https://food-taxi.vercel.app'}/dashboard/orders`)
   } catch {}
 }
 
@@ -368,7 +401,7 @@ async function handleMessage(admin: any, channel: any, msg: any, profileName: st
 
     const [{ data: menu }, { data: allStops }] = await Promise.all([
       admin.from('menu_items').select('id, name, price').eq('van_id', vanId).limit(200),
-      admin.from('van_schedule').select('location_name, arrival_time, departure_time, day_of_week').eq('van_id', vanId).order('day_of_week').order('arrival_time'),
+      admin.from('van_schedule').select('id, location_name, arrival_time, departure_time, day_of_week').eq('van_id', vanId).order('day_of_week').order('arrival_time'),
     ])
 
     // Next 7 days with their stops — so "Wednesday", "tomorrow" etc. work.
@@ -378,13 +411,27 @@ async function handleMessage(admin: any, channel: any, msg: any, profileName: st
       const dow = (d.getDay() + 6) % 7
       const dateBit = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })
       const dayLabel = i === 0 ? `Today (${dateBit})` : i === 1 ? `Tomorrow (${dateBit})` : dateBit
-      return { dayLabel, stops: (allStops ?? []).filter((s: any) => s.day_of_week === dow) }
+      return { dayLabel, date: d.toISOString().slice(0, 10), stops: (allStops ?? []).filter((s: any) => s.day_of_week === dow) }
     })
     const todayStops = weekSchedule[0].stops
-    const stopsForDay = (dayLabel: string) =>
-      (weekSchedule.find(d => d.dayLabel === dayLabel) ?? weekSchedule.find(d => dayLabel && d.dayLabel.toLowerCase().includes(String(dayLabel).toLowerCase().split(' ')[0])))?.stops ?? todayStops
+    const scheduleDayFor = (dayLabel: string) =>
+      weekSchedule.find(d => d.dayLabel === dayLabel) ?? weekSchedule.find(d => dayLabel && d.dayLabel.toLowerCase().includes(String(dayLabel).toLowerCase().split(' ')[0]))
+    const stopsForDay = (dayLabel: string) => scheduleDayFor(dayLabel)?.stops ?? todayStops
     // Store the day inside pickup_time so the dashboard shows it: "Wednesday 9 Jul · 16:30"
     const dayForRecord = (dayLabel: string) => !dayLabel || dayLabel.startsWith('Today') ? '' : dayLabel.replace(/^Tomorrow \((.+)\)$/, '$1')
+
+    // Phase G — resolve the AI's free-text pickup_location + pickup_day
+    // back to a real van_schedule row server-side. The AI is instructed
+    // to use the exact stop name, but its output is never trusted as an
+    // id directly (G7) — only an exact (case-insensitive) match against
+    // that day's real schedule counts.
+    const resolvePickupStop = (dayLabel: string, locationText: string | null | undefined) => {
+      const day = scheduleDayFor(dayLabel) ?? weekSchedule[0]
+      const serviceDate = day?.date ?? weekSchedule[0].date
+      if (!locationText) return { stopId: null, serviceDate }
+      const match = (day?.stops ?? todayStops).find((s: any) => s.location_name.trim().toLowerCase() === locationText.trim().toLowerCase())
+      return { stopId: match?.id ?? null, serviceDate }
+    }
 
     // Open order from this customer still missing details (last 3h)
     const { data: pendingOrder } = await admin
@@ -402,7 +449,7 @@ async function handleMessage(admin: any, channel: any, msg: any, profileName: st
     await admin.from('whatsapp_messages').update({ outcome: 'ai_start' }).eq('id', msg.id)
     // Hard cap the AI think-time so a stall can never leave the customer hanging.
     const parsed = await Promise.race([
-      askClaude(admin, msg.id, buildPrompt({ menu: menu ?? [], weekSchedule, pendingOrder, profileName, text })),
+      askClaude(admin, msg.id, buildPrompt({ menu: menu ?? [], weekSchedule, pendingOrder, profileName, text }), van.business_id),
       new Promise((_, rej) => setTimeout(() => rej(new Error('AI timeout after 35s')), 35000)),
     ])
     await admin.from('whatsapp_messages').update({ outcome: `ai:${parsed.action ?? 'unknown'}` }).eq('id', msg.id)
@@ -414,7 +461,12 @@ async function handleMessage(admin: any, channel: any, msg: any, profileName: st
     // ---- Customer is answering the follow-up question for an open order ----
     if (parsed.action === 'pickup_details' && pendingOrder) {
       const updates: any = {}
-      if (parsed.pickup_location) updates.pickup_location = parsed.pickup_location
+      if (parsed.pickup_location) {
+        updates.pickup_location = parsed.pickup_location
+        const resolved = resolvePickupStop(parsed.pickup_day ?? '', parsed.pickup_location)
+        updates.pickup_stop_id = resolved.stopId
+        updates.service_date = resolved.serviceDate
+      }
       if (composedTime) updates.pickup_time = composedTime
       if (parsed.customer_name?.trim()) updates.guest_name = parsed.customer_name.trim()
       if (Object.keys(updates).length) {
@@ -451,6 +503,7 @@ async function handleMessage(admin: any, channel: any, msg: any, profileName: st
       })
       const total = items.reduce((s: number, i: any) => s + i.price * i.quantity, 0)
       const unresolvedItems = items.filter((i: any) => i.unresolved)
+      const resolvedPickup = resolvePickupStop(parsed.pickup_day ?? '', parsed.pickup_location)
 
       const { data: order, error } = await admin.from('orders').insert({
         van_id: vanId,
@@ -458,6 +511,8 @@ async function handleMessage(admin: any, channel: any, msg: any, profileName: st
         guest_phone: `+${from}`,
         notes: `[WhatsApp auto-order]${unresolvedItems.length ? ` ⚠️ Could not match to the menu — confirm price with customer: ${unresolvedItems.map((i: any) => i.name).join(', ')}.` : ''}${parsed.notes ? ' ' + parsed.notes : ''}`,
         pickup_location: parsed.pickup_location || null,
+        pickup_stop_id: resolvedPickup.stopId,
+        service_date: resolvedPickup.serviceDate,
         pickup_time: composedTime || null,
         subtotal: total,
         total,

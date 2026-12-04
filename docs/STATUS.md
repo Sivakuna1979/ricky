@@ -1,0 +1,111 @@
+# FoodTaxi — Status
+
+**Current priority (set 2026-11-15):** Get the first 10 paying food businesses in 30 days. Only build what helps win or keep customers — everything else waits (see the LATER list in the original brief).
+
+Updated after each step. Most recent first.
+
+---
+
+## 2026-12-04 — One source of truth: `main`
+
+- **Root cause of repeated "lost fixes":** FoodTaxi work was split across `main`, `claude/wizardly-heisenberg-melz1` (Vercel's production branch, stale since October) and `claude/session-011j2pv9xeypouacpe4sdx9r-nx0svx` (what the live site actually ran, aliased by hand).
+- Merged the live branch into `main`. `main` now exactly matches what thefoodtaxi.com serves.
+- Added `CLAUDE.md` at the repo root: every session works on `main` only, plus database column gotchas.
+- Fixed WhatsApp/social link previews for van pages (wrong column names made every page say "Van not found"; added the van logo as og:image via `/api/van-logo/<slug>`).
+- **STILL NEEDS THE OWNER (desktop browser):** vercel.com → food-taxi → Settings → Git → Production Branch → change to `main`. After that, remove `preview` from the 9 secret env vars' target scope (see item 1b below).
+- Fixed van page "View menu board →" link (it used the van's slug instead of the business slug, so it showed "Van not found").
+
+
+## Step 1 — Make sure the live site is correct
+
+**1. Vercel production branch — WORKED AROUND, real fix still pending**
+
+thefoodtaxi.com had been serving the wrong codebase since ~Sept 30 2026 (6+ weeks):
+- Vercel's configured Production Branch for the `food-taxi` project is `claude/wizardly-heisenberg-melz1`, not the branch this work happens on. That branch's deploy predates almost everything built since Phase G and shows the wrong pricing (£9.99/month "Premium" vs the real £19.99/month plan).
+- Fixed two real deploy blockers: `engines.node` bumped `20.x` → `24.x` (Vercel discontinued Node 20.x builds), and the hourly cron changed to once-daily (Vercel Hobby plan limit).
+- Could not find any way to change the Production Branch setting itself — not exposed by any available Vercel API tool, and not visible in the mobile dashboard (checked Settings → General and → Git, both fully scrolled). It's a very standard setting, so it's likely just hidden on mobile Safari; should be visible on a desktop browser at vercel.com → food-taxi → Settings → Git → "Production Branch".
+- **Workaround in place:** manually aliased `www.thefoodtaxi.com` to the correct deployment via the Vercel API (`assign_alias`) instead of fixing the branch setting. This works, but every future deploy needs the same manual re-alias until the real setting is fixed.
+
+**Status: live site now serves the correct app. Still waiting on you to fix the actual Production Branch setting on a desktop browser — see item 1b.**
+
+**1b. Second bug this uncovered: Production-only secrets missing from these "preview-target" builds — STOPGAP APPLIED**
+
+Because builds from this branch aren't flagged `target=production` internally (same root cause as above), they never got Production-scoped environment variables baked in — not just Supabase, but `STRIPE_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXTAUTH_SECRET` too. This is what caused the "Load failed" sign-up/login bug found during item 4's walkthrough.
+
+- **Stopgap applied (with your approval):** added `preview` to the target scope of all 9 affected env vars, then forced a rebuild. Confirmed fixed — real Supabase health/settings responses and a real test sign-up succeeded afterward.
+- **Tradeoff accepted:** this means Stripe's secret key and the Supabase service role key are now available to *any* preview build in this shared Vercel team account (many unrelated branches/apps live here).
+- **To close this out:** once you fix the Production Branch setting (item 1), remove `preview` from these 9 vars' target scope again, so secrets go back to Production-only.
+
+**2. PR #14 review — MERGED**
+
+Re-verified fresh (lint/type-check/test [65/65]/build all green) before merging. Merged into the session branch 2026-11-15. Adds AI cost/latency logging (`ai_usage_log`, not yet applied to production — see below), a 40-case eval harness for the WhatsApp order parser, and `/admin/ai-costs`.
+
+**3. `ai_usage_log` migration — PREPARED, NOT APPLIED**
+
+`supabase/migrations/20240063_phase_b_ai_cost_tracking.sql` is written and merged into the branch, but `supabase db push` has not been run. Waiting on explicit approval before applying to production.
+
+**4. Full sign-up journey test (phone) — IN PROGRESS**
+
+Found and fixed along the way:
+- Public homepage map was showing "API KEY REQUIRED" watermarked tiles (CARTO ended anonymous access) — switched to plain OpenStreetMap tiles.
+- Public homepage was firing a "Not authorized" 403 toast for every visitor — a "Google Businesses" map toggle was calling a deliberately super-admin-only endpoint. Removed the toggle.
+- Sign-up/login/password-reset all failing with "Load failed" — root cause was item 1b above. Confirmed fixed.
+- Password reset specifically had two more bugs on top: the Supabase "Redirect URLs" allow-list was missing the `www.thefoodtaxi.com` variant (only had the bare apex domain, which 308-redirects to `www` — so Supabase rejected the redirect and bounced to the homepage instead), and the reset page itself never exchanged the PKCE `?code=` param for a session. Both fixed; a real reset now works end-to-end.
+
+Next: resume the walkthrough — add menu, add schedule, connect Stripe, take a test order.
+
+**5. Marketing-copy audit → 4 features actually built**
+
+User pasted flyer copy (hardwired tracker, live road list, SMS alerts, AI chat, SEO site, driver sat-nav) and asked to check it against the real system. Audit found most of it overstated — see commit `e1404cc` for the detailed before/after. Built the 4 items that were feasible now without jumping the plan's own step order:
+- **Auto-offline staleness fix** — a van stuck on `tracking_status='live'` from a dead phone no longer shows live forever; a GPS ping older than 5 minutes is treated as offline (`lib/customer/liveStatus.ts`).
+- **Live Road List** — the public van page now shows a real "Today's Route" card (visited/current/next stops) when a route session is active.
+- **Google-ready SEO** — added schema.org `FoodEstablishment` structured data to the van page; `sitemap.ts` now actually lists every active business's van page (previously excluded all of them).
+- **Driver sat-nav (cheap version)** — the driver's GO LIVE screen shows today's stops in order with a one-tap "navigate to next stop" Google Maps link.
+
+**Deliberately not built** (per your own plan / explicit discussion):
+- Hardwired GPS tracker device — hardware, not software; today's tracking is the driver's own phone browser. Needs a business decision on whether to source physical trackers, and the flyer copy should say "phone-based live tracking" unless that happens.
+- Proximity SMS alerts — this is Step 7 in the original plan (push notifications first, after Steps 2–6), left in its place.
+- 24/7 AI customer chat — new scope, real ongoing AI-API cost per customer message, needs its own cost/scope plan before building.
+
+**6. Fixes from phone testing on 2026-12-04**
+
+- **Password reset works from any browser/device.** Reset emails used the PKCE flow, whose link only works in the browser that requested it; phone mail apps open links elsewhere, so every reset failed ("PKCE code verifier not found"). Requests now go through a non-PKCE client (`lib/supabase/recovery.ts`) and `/reset-password` sets the session from the link itself. The super-admin "send reset email" action had the same flaw and is fixed the same way. Tested in a browser against a simulated auth server; a real end-to-end reset on the live site is still to be confirmed by the owner.
+- **Homepage no longer overflows on phones** (events section never stacked; footer too wide on narrow screens). Checked at 390px, 320px and 260px.
+- **Van 45 routes.** Mon/Tue/Wed were already on the live site and are correct. Thu/Fri/Sat (26 stops, village in each stop's note) were added on the owner's instruction.
+- **Stripe checkout was broken for every new customer** ("No such price"). The price id in Vercel had a one-character typo (`price_1Ul…` with a lowercase L instead of `price_1UI…` with a capital i). The real price exists: live, active, £19.99/month, product "FoodTaxi Business". Corrected `STRIPE_FOODTAXI_MONTHLY_PRICE_ID` in Vercel; nothing was changed in Stripe itself. A real checkout through to payment has not been tested yet.
+- **Howe and Co's own dashboard was locked** (no subscription row). Unlocked with the existing `grandfathered` flag, on the owner's instruction — it is the owner's own showcase business.
+- **How the three items above were done:** the owner asked for them to be done on their behalf and this session cannot reach Supabase or Stripe directly, so a temporary token-gated endpoint (`/api/ops-tmp`, commit `58696fe`) ran them with the app's own credentials on a Vercel-login-protected preview deployment. It was never on the public domain and was removed in the following commit.
+- **Other Vercel projects on this repo** (`ricky-research`, `evidentia-research`, `youtube-automation`) failed a build and emailed the owner on every push. Owner confirmed they are not in use yet, so automatic preview builds were switched off on those three (`previewDeploymentsDisabled`). Their live sites are untouched. **Turn this back on when work on any of them starts.** They still build on pushes to `main`, so `main` is now synced only at milestones, not on every change — it is currently behind the working branch.
+
+**7. More fixes from phone testing on 2026-12-04 (afternoon)**
+
+- **Dashboard said "Subscription needed" for a business that has one.** The dashboard, billing page and the automations job read the subscription the wrong way once each business has exactly one subscription row. Fixed in one shared helper with tests (`embeddedSubscription` in `lib/subscriptionAccess.ts`).
+- **"1/1 Vans Live" when no van was live.** The dashboards trusted a flag that only clears when the driver taps STOP. A van now counts as live only with a GPS ping in the last 5 minutes, the same rule the public pages use (`lib/tracking/liveness.ts`).
+- **Public map was grey with a red "Not authorized" box and no vans.** Three causes: the site's security policy still blocked the new map image host; the public map was still asking a super-admin-only source for businesses; and it read van pins from another restricted source. The map now loads its images, shows every FoodTaxi business from the public list, and has no Google layer for visitors. Business names in map popups are also shown as plain text so a malicious name cannot run code.
+- **Phone layout sweep of the public pages** (13 pages at 390px, 320px and 260px wide). Fixed: the squeezed "Order online" business card, the nearest-van card, the homepage events section, the footer, the events and business sign-up step indicators. (The signed-in dashboard pages were swept later the same day — see below.)
+- **"Use my current location" on the search page ended in "We couldn't find 51.3603,-0.2940".** The location lookup it used was blocked by the site's own security policy, so raw coordinates were left in the search box, and the next tap on "Find Vans" searched for those numbers as if they were a town. The box now shows the nearest postcode (or "My location"), the search keeps the exact position, and old links with numbers in them work too. The button also accepts a position from the last minute and retries once, instead of timing out waiting for a brand-new GPS fix. Tests in `lib/search/coords.test.ts`.
+- **Search page claimed results come "from Google Maps".** They don't — reworded. The search bar's button is now full width on phones.
+- **"Edit" next to a van on the dashboard led to a 404.** The page it pointed to (`/dashboard/vans/<id>`) had never been built. It now exists: name, type, phone, description. The database's own row-level rules decide whose van it is, so an owner can only load or change their own.
+- **Signed-in accounts landing on the business sign-up form.** The owner signed in with a second address (not the platform-admin one) and was shown "Register Your Food Business" with no hint as to why. The form now says which account is signed in, with a sign-out link, and a platform admin who has no business of their own is sent to the admin area instead of the form. The platform-admin account remains the iCloud address; no roles were changed.
+- **Public map: Google-listed businesses are back, in their own colour, plus a sharper look** (owner request). FoodTaxi businesses are orange (green and pulsing when live), Google listings are violet and smaller, with a switch for each and a key under the map. Google listings come from a new public source (`/api/places/public`) that reads only what is already saved in `discovered_businesses` and returns a fixed list of public fields (tests in `lib/places/publicPlaces.test.ts`) — it never calls Google, so visitors cost nothing, and the paid live lookup stays super-admin only. A Google listing that is already a FoodTaxi business is shown once, as FoodTaxi. Each Google pin links to Google Maps and to "Your business? Claim it". Map images are now drawn at double density (crisp on phones), Dark mode is a real dark map, popups open one at a time, and the map is capped at about two-thirds of a phone screen so the page can still be scrolled.
+  - **Coverage:** Google pins only appear in areas where listings have been saved (Admin → Import / Discovery). Empty areas show FoodTaxi only.
+  - **To decide:** Google's terms say Places data should be shown on a Google map and not stored long-term. Showing saved listings on this map is a small but real risk to the Google API key; the compliant route is switching the map itself to Google Maps (needs a browser key and has a monthly cost).
+- **Signed-in van dashboard: phone layout sweep done** (owner reported the van pages looked oversized next to the admin area). All 30 dashboard pages were opened signed-in against a local stand-in database at 390px, 293px and 260px wide. Fixed: the Menu page (item names squeezed to one word per line, page wider than the screen even on a normal phone), POS till, Vans list, WhatsApp, Integrations, AI chat box, Routes tabs, Stock, Automations — plus one shared cause on 15 pages where the main column could not shrink to the screen. All 90 page/width checks now pass.
+  - **The size difference itself is the owner's Safari zoom, not the site.** The same pages render at normal size in the other browser on the same phone; Safari on that phone is zoomed to roughly 130–150% for this site. A site cannot (and should not) override a visitor's zoom setting. Fix on the phone: Safari address bar → page menu → set zoom to 100%.
+- **Two sessions, one branch.** A second Claude session moved FoodTaxi work onto `main` and added `CLAUDE.md`. With the owner's go-ahead this session now pushes to `main` too (fast-forward, no conflicts). `CLAUDE.md` said a push to `main` publishes automatically; it does not yet (Vercel's Production Branch is still an old branch), so the file now says to point `www` at the `main` build after each push until the owner changes that setting.
+- **Map follow-up after checking live data:** 150 saved Google listings within 4 miles of Chessington. A listing is now treated as "already on FoodTaxi" by name only (sharing a postcode had hidden a neighbouring chip shop), and the Google layer shows the nearest 80.
+- **Failure emails from the three unused projects, again.** With all work now on `main`, `ricky-research`, `evidentia-research` and `youtube-automation` tried (and failed) a production build on every push. Their builds are now skipped entirely: each has its "Ignored Build Step" set to `exit 0` (2026-12-04 13:35 UTC), on top of the earlier preview-build switch-off. Their settings and domains are otherwise untouched. **To use one of these projects again:** Vercel → that project → Settings → Git → Ignored Build Step → clear the command (and re-enable preview deployments).
+- **Known, not fixed:** the food-type dropdown and shortcut buttons on the search bar are passed along in the link but the results map ignores them (it has its own filter chips underneath).
+
+---
+
+## Open items
+- `main` is behind the working branch (see item 6); sync it at the next milestone.
+- Stripe checkout: price id corrected, but a real "Start Free Trial" run through Stripe is still to be tested.
+- Re-enable builds on `ricky-research` / `evidentia-research` / `youtube-automation` when they are next worked on (clear the Ignored Build Step and re-enable preview deployments — see item 7).
+- Vercel production branch still wrong (see item 1) — needs you on a desktop browser to fix properly.
+- Once that's fixed, remove the `preview` scope stopgap from the 9 env vars (item 1b).
+- `ai_usage_log` migration unapplied.
+- `ANTHROPIC_API_KEY` not yet added as a GitHub Actions secret (the eval CI job no-ops without it).
+- Flyer copy still shouldn't claim: hardwired tracker, SMS "nearby" alerts, or AI chat — none of these are built yet (see item 5).
+- Steps 2–7 of the new priority plan not started (Step 7 — push-based "van approaching" alerts — is the closest match to the SMS flyer claim, once its turn comes).

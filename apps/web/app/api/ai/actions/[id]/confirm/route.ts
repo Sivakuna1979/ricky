@@ -15,6 +15,7 @@ import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { resolveAiContext } from '@/lib/ai/context'
 import { hasPermission } from '@/lib/permissions'
 import { logAuditEvent } from '@/lib/auditLog'
+import { executeProviderRefund } from '@/lib/payments/refundExecution'
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const supabase = await createClient()
@@ -40,7 +41,18 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: 'This proposal has expired — ask FoodTaxi AI again to create a fresh one.' }, { status: 410 })
   }
 
-  const requiredPermission = pending.action_type === 'create_purchase_order' ? 'manage_purchase_orders' : null
+  const PERMISSION_BY_ACTION: Record<string, string> = {
+    create_purchase_order: 'manage_purchase_orders',
+    create_stock_transfer: 'manage_stock',
+    create_expense: 'create_expense',
+    create_campaign_draft: 'manage_campaigns',
+    // L18/L57 — a real provider refund is a higher-stakes money-movement
+    // action than a manual bookkeeping refund entry (approve_expense),
+    // so it requires the dedicated payment-integrations permission, not
+    // reused from Finance.
+    confirm_provider_refund: 'manage_payment_integrations',
+  }
+  const requiredPermission = PERMISSION_BY_ACTION[pending.action_type]
   if (requiredPermission && !hasPermission(ctx.role, requiredPermission)) {
     return NextResponse.json({ error: 'Not authorized' }, { status: 403 })
   }
@@ -65,6 +77,60 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         items.map((i: any) => ({ purchase_order_id: po.id, stock_item_id: i.stock_item_id, quantity_ordered: i.quantity, unit_cost: i.unit_cost ?? null }))
       )
       result = { purchase_order_id: po.id }
+    } else if (pending.action_type === 'create_stock_transfer') {
+      // G26 — reuses Phase C's apply_stock_movement exactly as an owner
+      // manually transferring stock would (app/api/stock/transfer),
+      // recorded as a linked TRANSFER_OUT/TRANSFER_IN pair, never a
+      // silent quantity overwrite.
+      const { from_location_id, to_location_id, items } = pending.params
+      const referenceId = pending.id
+      for (const item of items) {
+        await admin.rpc('apply_stock_movement', {
+          p_business_id: ctx.businessId, p_stock_item_id: item.stock_item_id, p_location_id: from_location_id,
+          p_movement_type: 'TRANSFER_OUT', p_delta: -item.quantity, p_user_id: ctx.userId,
+          p_reference_type: 'transfer', p_reference_id: referenceId,
+        })
+        await admin.rpc('apply_stock_movement', {
+          p_business_id: ctx.businessId, p_stock_item_id: item.stock_item_id, p_location_id: to_location_id,
+          p_movement_type: 'TRANSFER_IN', p_delta: item.quantity, p_user_id: ctx.userId,
+          p_reference_type: 'transfer', p_reference_id: referenceId,
+        })
+      }
+      result = { transferred_items: items.length, reference_id: referenceId }
+    } else if (pending.action_type === 'create_expense') {
+      // H60/H65 — the AI never inserts an expense itself; this confirm
+      // step (a real authenticated click, never the model) is the only
+      // place the row is actually created, identical in shape to a
+      // manual expense entry (POST /api/finance/expenses).
+      const { description, category, net_amount, vat_amount, gross_amount, expense_date, supplier_id, van_id } = pending.params
+      const { data: expense, error } = await admin.from('expenses').insert({
+        business_id: ctx.businessId, expense_date, supplier_id, van_id,
+        description, category, net_amount, vat_amount, gross_amount,
+        payment_method: 'other', source: 'manual', status: 'CONFIRMED', created_by: ctx.userId,
+      }).select().single()
+      if (error) throw error
+      result = { expense_id: expense.id }
+    } else if (pending.action_type === 'create_campaign_draft') {
+      // I57/I59 — the AI never creates a real campaign row itself; this
+      // confirm step only creates a DRAFT, which still requires its own
+      // separate Confirm & Send action under Customers → Campaigns
+      // before anything is actually sent (two distinct confirmations,
+      // never one click to bulk-send).
+      const { name, channel, segment_definition, subject, message, campaign_type, estimated_recipients } = pending.params
+      const { data: campaign, error } = await admin.from('campaigns').insert({
+        business_id: ctx.businessId, name, channel, segment_definition, subject, message,
+        status: 'DRAFT', campaign_type, estimated_recipients, created_by: ctx.userId,
+      }).select().single()
+      if (error) throw error
+      result = { campaign_id: campaign.id }
+    } else if (pending.action_type === 'confirm_provider_refund') {
+      // L18/L-B — the ONLY place the AI's refund proposal can actually
+      // execute, and only via the same shared executeProviderRefund() the
+      // human-direct refund route uses — never a separate/duplicated
+      // implementation. Fully re-validates independently of what the AI
+      // proposed (E24): the transaction/connection are re-read fresh here,
+      // never trusted from `pending.params` beyond the refund's own id.
+      result = await executeProviderRefund(admin, { refundId: pending.params.provider_refund_id, businessId: ctx.businessId, userId: ctx.userId, auditAction: 'ai.provider_refund_confirmed' })
     } else {
       throw new Error('unknown_action_type')
     }

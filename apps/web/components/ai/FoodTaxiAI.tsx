@@ -85,11 +85,18 @@ export function FoodTaxiAI() {
     setLoading(false)
   }
 
-  const confirmAction = async (id: string) => {
+  const confirmAction = async (id: string, actionType?: string) => {
     const res = await fetch(`/api/ai/actions/${id}/confirm`, { method: 'POST' })
     const data = await res.json()
     setPendingActions(p => p.filter(a => a.id !== id))
-    setMessages(m => [...m, { role: 'assistant', content: res.ok ? '✅ Done — purchase order created as a draft for you to review under Suppliers.' : `❌ ${data.error}` }])
+    const successMessage = actionType === 'create_stock_transfer'
+      ? '✅ Done — stock transfer created for you to review under Stock → Movements.'
+      : actionType === 'create_expense'
+      ? '✅ Done — expense recorded under Finance → Expenses.'
+      : actionType === 'create_campaign_draft'
+      ? '✅ Done — campaign saved as a draft under Customers → Campaigns. It still needs its own Confirm & Send before anything goes out.'
+      : '✅ Done — purchase order created as a draft for you to review under Suppliers.'
+    setMessages(m => [...m, { role: 'assistant', content: res.ok ? successMessage : `❌ ${data.error}` }])
   }
   const cancelAction = async (id: string) => {
     await fetch(`/api/ai/actions/${id}/cancel`, { method: 'POST' })
@@ -149,12 +156,21 @@ export function FoodTaxiAI() {
         ))}
         {pendingActions.map(a => (
           <div key={a.id} style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 12, padding: 14, marginBottom: 10 }}>
-            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>📋 Draft purchase order — {a.params.supplier_name}</div>
+            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>
+              {a.action_type === 'create_stock_transfer' ? '🚐 Draft stock transfer to van'
+                : a.action_type === 'create_expense' ? '💰 Draft expense'
+                : a.action_type === 'create_campaign_draft' ? '📣 Draft campaign'
+                : `📋 Draft purchase order — ${a.params.supplier_name}`}
+            </div>
             <div style={{ fontSize: 12, color: '#555', marginBottom: 10 }}>
-              {a.params.items.map((i: any) => `${i.quantity} × ${i.name}`).join(', ')}
+              {a.action_type === 'create_expense'
+                ? `${a.params.description} — £${Number(a.params.gross_amount).toFixed(2)} (${a.params.category.replace('_', ' ')})`
+                : a.action_type === 'create_campaign_draft'
+                ? `${a.params.name} — ${a.params.channel} to ~${a.params.estimated_recipients} customers (${a.params.segment_definition?.type ?? 'all'})`
+                : a.params.items.map((i: any) => `${i.quantity} × ${i.name}`).join(', ')}
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => confirmAction(a.id)} style={{ padding: '8px 16px', borderRadius: 8, background: '#059669', color: '#fff', border: 'none', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>Confirm</button>
+              <button onClick={() => confirmAction(a.id, a.action_type)} style={{ padding: '8px 16px', borderRadius: 8, background: '#059669', color: '#fff', border: 'none', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>Confirm</button>
               <button onClick={() => cancelAction(a.id)} style={{ padding: '8px 16px', borderRadius: 8, background: '#f5f6fa', color: '#374151', border: '1px solid #e5e7eb', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>Cancel</button>
             </div>
           </div>
@@ -178,7 +194,7 @@ export function FoodTaxiAI() {
           value={input} onChange={e => setInput(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') send() }}
           placeholder="Ask about your business…"
-          style={{ flex: 1, padding: '10px 14px', borderRadius: 20, border: '1px solid #e5e7eb', fontSize: 14, outline: 'none' }}
+          style={{ flex: 1, minWidth: 0, padding: '10px 14px', borderRadius: 20, border: '1px solid #e5e7eb', fontSize: 16, outline: 'none' }}
         />
         <button onClick={() => send()} disabled={loading || !input.trim()} style={{ width: 40, height: 40, borderRadius: 20, border: 'none', background: '#f97316', color: '#fff', fontSize: 16, cursor: 'pointer', flexShrink: 0, opacity: loading || !input.trim() ? 0.5 : 1 }}>➤</button>
       </div>
