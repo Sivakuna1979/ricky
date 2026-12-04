@@ -296,7 +296,7 @@ export default function BusinessRegisterPage() {
                     ['Name', getValues('full_name')],
                     ['Email', getValues('email')],
                     ['Business', getValues('business_name')],
-                    ['Type', getValues('business_type')],
+                    ['Type', VAN_TYPES.find(t => t.value === getValues('business_type'))?.label ?? getValues('business_type')],
                     ['Location', `${getValues('city')}, ${getValues('postcode')}`],
                   ].map(([k, v]) => (
                     <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,.06)', fontSize: 14 }}>
@@ -328,12 +328,12 @@ export default function BusinessRegisterPage() {
               )}
 
               {step < STEPS.length - 1 ? (
-                <button type="button" onClick={nextStep}
+                <button key="next" type="button" onClick={nextStep}
                   style={{ padding: '13px 28px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg,#f97316,#ea580c)', color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 18px rgba(249,115,22,.4)' }}>
                   Next →
                 </button>
               ) : (
-                <button type="submit" disabled={loading}
+                <button key="submit" type="submit" disabled={loading}
                   style={{ padding: '13px 28px', borderRadius: 12, border: 'none', background: loading ? 'rgba(249,115,22,.4)' : 'linear-gradient(135deg,#f97316,#ea580c)', color: '#fff', fontSize: 14, fontWeight: 800, cursor: loading ? 'wait' : 'pointer', boxShadow: loading ? 'none' : '0 4px 18px rgba(249,115,22,.4)' }}>
                   {loading ? 'Registering…' : '🚀 Register Business'}
                 </button>
