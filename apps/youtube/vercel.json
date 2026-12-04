@@ -4,7 +4,16 @@
   "installCommand": "npm install",
   "framework": "nextjs",
   "crons": [
-    { "path": "/api/cron/enqueue-production-run", "schedule": "0 6 * * *" },
-    { "path": "/api/cron/enqueue-production-run", "schedule": "0 14 * * *" }
-  ]
+    {
+      "path": "/api/cron/enqueue-production-run",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/enqueue-production-run",
+      "schedule": "0 14 * * *"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": false
+  }
 }
