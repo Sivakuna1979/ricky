@@ -1,0 +1,35 @@
+name: Publish FoodTaxi (sync main to Vercel production branch)
+
+# Vercel's food-taxi project deploys production from the branch
+# `claude/wizardly-heisenberg-melz1`, and that setting can only be changed in the
+# Vercel dashboard. Until it's set to `main`, this keeps that branch merged with
+# main, so every push to main publishes thefoodtaxi.com automatically.
+# Once Vercel's Production Branch is `main`, delete this workflow.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-production-branch
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/wizardly-heisenberg-melz1
+          fetch-depth: 0
+      - name: Merge main into the production branch
+        run: |
+          git config user.name "foodtaxi-sync"
+          git config user.email "actions@users.noreply.github.com"
+          git fetch origin main
+          git merge --no-edit origin/main -m "Sync main into production branch (automatic)"
+          git push origin HEAD:claude/wizardly-heisenberg-melz1
