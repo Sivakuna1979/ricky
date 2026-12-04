@@ -169,7 +169,7 @@ Owner's spec: "FOODTAXI — MANUAL CLOSURE MANAGEMENT & ORDER AT EACH STOP". Bui
 
 **Tests.** 37 new unit tests (218 in total). Browser test of the owner's 16 scenarios against a stand-in database: see the results line below.
 
-**WAITING ON THE OWNER:** approval to publish; then run `20240067_van_closures.sql` in Supabase (until then the Closures screen says so and nothing else is affected).
+**Owner approved publishing (2026-12-04, 23:36) and ran `20240067_van_closures.sql` on live (23:38, "Success. No rows returned").** Still to do: finish the 16-scenario browser test, push to `main`, and confirm on the live site once Vercel's daily limit lifts.
 
 **Tested here**: 45 unit tests for the rules above (176 in total pass) and ~60 browser checks against a stand-in database and stand-in map services: stale position not shown as live, out-of-hours position not sent on any public route, 9-stop and 8-stop days, closed day, future day, arrival/departure detection, off-route, cancellations, delays, re-ordering, one-off stop, pause/resume, signal loss and recovery, phone widths 390 and 293.
 
