@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  // Start the FoodTaxi Business subscription's 3-day free trial (Phase B3).
+  // Start the FoodTaxi Business free trial (FOODTAXI_TRIAL_DAYS, no card needed).
   // A new business created after Phase B is never grandfathered — it goes
   // through the real trial → paid flow via /api/subscriptions/checkout.
   const { data: plan } = await admin

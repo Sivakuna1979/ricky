@@ -21,19 +21,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { createAdminClient } from '@/lib/supabase/server'
+import { subscriptionRowFromStripe } from '@/lib/subscriptionCheckout'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? '', { apiVersion: '2024-06-20' })
-
-const SUBSCRIPTION_STATUS_MAP: Record<string, string> = {
-  trialing: 'trialing',
-  active: 'active',
-  past_due: 'past_due',
-  canceled: 'cancelled',
-  unpaid: 'unpaid',
-  incomplete: 'past_due',
-  incomplete_expired: 'cancelled',
-  paused: 'past_due',
-}
 
 export async function POST(req: NextRequest) {
   const body = await req.text()
@@ -121,7 +111,6 @@ export async function POST(req: NextRequest) {
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted': {
       const sub = event.data.object as Stripe.Subscription
-      const mappedStatus = SUBSCRIPTION_STATUS_MAP[sub.status as string] ?? 'past_due'
 
       // Match by Stripe customer id — reliably set on the subscriptions row
       // by /api/subscriptions/checkout before Checkout is ever opened, so
@@ -130,14 +119,7 @@ export async function POST(req: NextRequest) {
       // very first 'created' event).
       await supabase
         .from('subscriptions')
-        .update({
-          stripe_subscription_id: sub.id,
-          status: mappedStatus,
-          trial_ends_at: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
-          current_period_start: sub.current_period_start ? new Date(sub.current_period_start * 1000).toISOString() : null,
-          current_period_end: sub.current_period_end ? new Date(sub.current_period_end * 1000).toISOString() : null,
-          cancelled_at: event.type === 'customer.subscription.deleted' ? new Date().toISOString() : null,
-        })
+        .update(subscriptionRowFromStripe(sub, event.type))
         .eq('stripe_customer_id', sub.customer as string)
       break
     }

@@ -161,7 +161,7 @@ export async function POST(req: NextRequest) {
   // exist — FoodTaxi has exactly one plan, FOODTAXI_PLAN_NAME — so this
   // silently created no subscription row at all for anyone who registered
   // through this flow, and separately hardcoded a 14-day trial instead of
-  // the approved 3-day trial).
+  // the approved free trial, FOODTAXI_TRIAL_DAYS).
   try {
     const { data: plan } = await db.from('subscription_plans').select('id').eq('name', FOODTAXI_PLAN_NAME).maybeSingle()
     if (plan) {

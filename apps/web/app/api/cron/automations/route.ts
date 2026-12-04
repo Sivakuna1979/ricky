@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
 
   const admin = await createAdminClient()
   const { data: businesses, error } = await admin
-    .from('businesses').select('id, name, timezone, subscriptions(status, grandfathered)')
+    .from('businesses').select('id, name, timezone, subscriptions(status, grandfathered, trial_ends_at, stripe_subscription_id)')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   const results: { business_id: string; ok: boolean; error?: string }[] = []

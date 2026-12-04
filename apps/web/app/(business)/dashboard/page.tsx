@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { NewOrderWatcher } from '@/components/orders/NewOrderWatcher'
 import { FOODTAXI_MONTHLY_PRICE_GBP, FOODTAXI_PLAN_FEATURES } from '@/lib/subscriptionConfig'
-import { computeHasAccess, embeddedSubscription, getSubscriptionState, trialDaysRemaining } from '@/lib/subscriptionAccess'
+import { computeHasAccess, embeddedSubscription, getSubscriptionState, isSignupTrial, trialDaysRemaining } from '@/lib/subscriptionAccess'
 import { getFreshVanIds } from '@/lib/tracking/liveness'
 import { OperationsSummary } from '@/components/operations/OperationsSummary'
 
@@ -57,7 +57,7 @@ export default async function BusinessDashboardPage() {
     if (bizData) {
       const { data: bizWithSub } = await supabase
         .from('businesses')
-        .select('*, subscriptions(status, trial_ends_at, current_period_end, grandfathered)')
+        .select('*, subscriptions(status, trial_ends_at, current_period_end, grandfathered, stripe_subscription_id)')
         .eq('owner_id', userData.id)
         .maybeSingle()
       if (bizWithSub) business = bizWithSub
@@ -237,13 +237,13 @@ export default async function BusinessDashboardPage() {
             </div>
 
             {/* Trial / subscription banner */}
-            {isTrialing && (
+            {isTrialing && hasAccess && (
               <div style={{ background:'#fef3c7', border:'1px solid #fcd34d', borderRadius:12, padding:'14px 18px', marginBottom:20, display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, flexWrap:'wrap' }}>
                 <div>
                   <div style={{ fontWeight:700, fontSize:14, color:'#92400e' }}>⏳ FoodTaxi Free Trial — {daysRemaining} day{daysRemaining === 1 ? '' : 's'} remaining</div>
                   {trialEnd && <div style={{ fontSize:12, color:'#b45309', marginTop:2 }}>Ends {trialEnd.toLocaleDateString('en-GB')} · then £{FOODTAXI_MONTHLY_PRICE_GBP.toFixed(2)}/month</div>}
                 </div>
-                <a href="/dashboard/billing" style={{ padding:'8px 18px', borderRadius:8, background:'#f59e0b', color:'#fff', fontWeight:700, fontSize:13, textDecoration:'none', whiteSpace:'nowrap' }}>Manage Plan →</a>
+                <a href="/dashboard/billing" style={{ padding:'8px 18px', borderRadius:8, background:'#f59e0b', color:'#fff', fontWeight:700, fontSize:13, textDecoration:'none', whiteSpace:'nowrap' }}>{isSignupTrial(sub) ? 'Add card →' : 'Manage Plan →'}</a>
               </div>
             )}
             {!hasAccess && (
