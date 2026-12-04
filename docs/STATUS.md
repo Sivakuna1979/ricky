@@ -6,6 +6,16 @@ Updated after each step. Most recent first.
 
 ---
 
+## 2026-12-04 — One source of truth: `main`
+
+- **Root cause of repeated "lost fixes":** FoodTaxi work was split across `main`, `claude/wizardly-heisenberg-melz1` (Vercel's production branch, stale since October) and `claude/session-011j2pv9xeypouacpe4sdx9r-nx0svx` (what the live site actually ran, aliased by hand).
+- Merged the live branch into `main`. `main` now exactly matches what thefoodtaxi.com serves.
+- Added `CLAUDE.md` at the repo root: every session works on `main` only, plus database column gotchas.
+- Fixed WhatsApp/social link previews for van pages (wrong column names made every page say "Van not found"; added the van logo as og:image via `/api/van-logo/<slug>`).
+- **STILL NEEDS THE OWNER (desktop browser):** vercel.com → food-taxi → Settings → Git → Production Branch → change to `main`. After that, remove `preview` from the 9 secret env vars' target scope (see item 1b below).
+- Fixed van page "View menu board →" link (it used the van's slug instead of the business slug, so it showed "Van not found").
+
+
 ## Step 1 — Make sure the live site is correct
 
 **1. Vercel production branch — WORKED AROUND, real fix still pending**
