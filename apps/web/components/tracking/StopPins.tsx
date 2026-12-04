@@ -42,7 +42,7 @@ export function StopPins({ vanId }: { vanId: string }) {
     try {
       const candidates = stop.latitude != null ? [] : await suggest(stop)
       const first = candidates[0]
-      if (stop.latitude == null && !first) { setNotice(`Could not find "${stop.location_name}" on the map. Tap "Place by hand" to put the pin there yourself.`); setEditing({ stop, lat: null, lng: null, label: '', candidates: [] }) }
+      if (stop.latitude == null && !first) { setNotice(`Could not find "${stop.location_name}" automatically. The map is open below — move it to the right street and tap where the van parks, then tap "Save pin".`); setEditing({ stop, lat: null, lng: null, label: 'No pin yet — tap the map where the van parks.', candidates: [] }) }
       else setEditing({ stop, lat: stop.latitude ?? first.lat, lng: stop.longitude ?? first.lng, label: stop.latitude != null ? 'Saved position' : first.label, candidates })
     } finally { setBusy('') }
   }
@@ -115,7 +115,7 @@ export function StopPins({ vanId }: { vanId: string }) {
     }
     setBatch(null)
     setSuggested(Object.fromEntries(found.map(f => [f.stop.id, f.c])))
-    setNotice(found.length ? `Found ${found.length} of ${todo.length}. Check each one on the map and tap "Save pin".` : 'None of those stops could be found automatically. Use "Place by hand".')
+    setNotice(found.length ? `Found ${found.length} of ${todo.length}. Check each one on the map and tap "Save pin".` : 'None of those stops could be found automatically. Tap "Find on map" on a stop, then tap the map where the van parks.')
   }
   const [suggested, setSuggested] = useState<Record<string, any>>({})
 
