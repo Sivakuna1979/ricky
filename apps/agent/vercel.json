@@ -8,5 +8,8 @@
       "path": "/api/cron/run-jobs",
       "schedule": "* * * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": false
+  }
 }
