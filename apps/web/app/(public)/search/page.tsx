@@ -3,6 +3,7 @@ import { Navbar } from '@/components/layout/Navbar'
 import { Footer } from '@/components/layout/Footer'
 import { VanSearchBar } from '@/components/van/VanSearchBar'
 import { VanMapPublic } from '@/components/map/VanMapPublic'
+import { parseLatLng, isLocationPlaceholder, MY_LOCATION_LABEL } from '@/lib/search/coords'
 
 export const dynamic = 'force-dynamic'
 
@@ -49,17 +50,29 @@ export default async function SearchPage({ searchParams }: { searchParams: any }
   let geoLat: number | undefined
   let geoLng: number | undefined
   let label = ''
+  // Set when the search is "where I am" rather than a named place.
+  let fromDevice = false
+
+  const typedCoords = parseLatLng(postcode)
+  const placeholder = isLocationPlaceholder(postcode)
 
   if (!isNaN(latParam) && !isNaN(lngParam)) {
     geoLat = latParam; geoLng = lngParam
-    label = postcode || 'Your location'
-  } else if (postcode) {
+    fromDevice = true
+    label = postcode && !placeholder ? postcode : 'Your location'
+  } else if (typedCoords) {
+    // "51.3603,-0.2940" typed or left in the box — coordinates, not a place name.
+    geoLat = typedCoords.lat; geoLng = typedCoords.lng
+    fromDevice = true
+    label = 'Your location'
+  } else if (postcode && !placeholder) {
     const geo = await geocode(postcode)
     if (geo) { geoLat = geo.lat; geoLng = geo.lng; label = postcode.toUpperCase() }
   }
 
   const hasSearch = geoLat != null && geoLng != null
-  const geocodeFailed = postcode && !hasSearch
+  const geocodeFailed = postcode && !placeholder && !hasSearch
+  const boxText = placeholder ? (hasSearch ? MY_LOCATION_LABEL : '') : postcode
 
   return (
     <>
@@ -72,9 +85,13 @@ export default async function SearchPage({ searchParams }: { searchParams: any }
               Find Food Vans Near You
             </h1>
             <p style={{ fontSize: 14, color: 'rgba(255,255,255,.45)', margin: '0 0 24px' }}>
-              Discover ALL food vans and mobile businesses from Google Maps — live results, no registration needed.
+              Fish &amp; chip vans, burger vans and other mobile food businesses on FoodTaxi — see who&apos;s near you, no sign-up needed.
             </p>
-            <VanSearchBar initialPostcode={postcode} />
+            <VanSearchBar
+              initialPostcode={boxText}
+              initialLat={fromDevice ? geoLat : undefined}
+              initialLng={fromDevice ? geoLng : undefined}
+            />
           </div>
         </section>
 
@@ -92,7 +109,7 @@ export default async function SearchPage({ searchParams }: { searchParams: any }
             {/* Register nudge */}
             <div style={{ marginTop: 32, textAlign: 'center', padding: '24px 16px', background: 'rgba(249,115,22,0.06)', border: '1px solid rgba(249,115,22,0.15)', borderRadius: 16 }}>
               <p style={{ fontSize: 14, color: 'rgba(255,255,255,.5)', margin: '0 0 6px' }}>
-                Is your van listed but not claimed? Or want to go live with GPS tracking?
+                Run a food van or mobile food business?
               </p>
               <p style={{ fontSize: 13, color: 'rgba(255,255,255,.3)', margin: '0 0 16px' }}>
                 Register free to add your menu, accept orders, and appear as a live FoodTaxi van.

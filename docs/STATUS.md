@@ -67,10 +67,22 @@ User pasted flyer copy (hardwired tracker, live road list, SMS alerts, AI chat, 
 - **How the three items above were done:** the owner asked for them to be done on their behalf and this session cannot reach Supabase or Stripe directly, so a temporary token-gated endpoint (`/api/ops-tmp`, commit `58696fe`) ran them with the app's own credentials on a Vercel-login-protected preview deployment. It was never on the public domain and was removed in the following commit.
 - **Other Vercel projects on this repo** (`ricky-research`, `evidentia-research`, `youtube-automation`) failed a build and emailed the owner on every push. Owner confirmed they are not in use yet, so automatic preview builds were switched off on those three (`previewDeploymentsDisabled`). Their live sites are untouched. **Turn this back on when work on any of them starts.** They still build on pushes to `main`, so `main` is now synced only at milestones, not on every change — it is currently behind the working branch.
 
+**7. More fixes from phone testing on 2026-12-04 (afternoon)**
+
+- **Dashboard said "Subscription needed" for a business that has one.** The dashboard, billing page and the automations job read the subscription the wrong way once each business has exactly one subscription row. Fixed in one shared helper with tests (`embeddedSubscription` in `lib/subscriptionAccess.ts`).
+- **"1/1 Vans Live" when no van was live.** The dashboards trusted a flag that only clears when the driver taps STOP. A van now counts as live only with a GPS ping in the last 5 minutes, the same rule the public pages use (`lib/tracking/liveness.ts`).
+- **Public map was grey with a red "Not authorized" box and no vans.** Three causes: the site's security policy still blocked the new map image host; the public map was still asking a super-admin-only source for businesses; and it read van pins from another restricted source. The map now loads its images, shows every FoodTaxi business from the public list, and has no Google layer for visitors. Business names in map popups are also shown as plain text so a malicious name cannot run code.
+- **Phone layout sweep of the public pages** (13 pages at 390px, 320px and 260px wide). Fixed: the squeezed "Order online" business card, the nearest-van card, the homepage events section, the footer, the events and business sign-up step indicators. Logged-in dashboard pages have **not** been swept yet.
+- **"Use my current location" on the search page ended in "We couldn't find 51.3603,-0.2940".** The location lookup it used was blocked by the site's own security policy, so raw coordinates were left in the search box, and the next tap on "Find Vans" searched for those numbers as if they were a town. The box now shows the nearest postcode (or "My location"), the search keeps the exact position, and old links with numbers in them work too. The button also accepts a position from the last minute and retries once, instead of timing out waiting for a brand-new GPS fix. Tests in `lib/search/coords.test.ts`.
+- **Search page claimed results come "from Google Maps".** They don't — reworded. The search bar's button is now full width on phones.
+- **"Edit" next to a van on the dashboard led to a 404.** The page it pointed to (`/dashboard/vans/<id>`) had never been built. It now exists: name, type, phone, description. The database's own row-level rules decide whose van it is, so an owner can only load or change their own.
+- **Known, not fixed:** the food-type dropdown and shortcut buttons on the search bar are passed along in the link but the results map ignores them (it has its own filter chips underneath).
+
 ---
 
 ## Open items
 - `main` is behind the working branch (see item 6); sync it at the next milestone.
+- Logged-in dashboard pages have not had a phone layout sweep (item 7).
 - Stripe checkout: price id corrected, but a real "Start Free Trial" run through Stripe is still to be tested.
 - Re-enable preview builds on `ricky-research` / `evidentia-research` / `youtube-automation` when they are next worked on.
 - Vercel production branch still wrong (see item 1) — needs you on a desktop browser to fix properly.
