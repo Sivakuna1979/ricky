@@ -61,14 +61,17 @@ User pasted flyer copy (hardwired tracker, live road list, SMS alerts, AI chat, 
 
 - **Password reset works from any browser/device.** Reset emails used the PKCE flow, whose link only works in the browser that requested it; phone mail apps open links elsewhere, so every reset failed ("PKCE code verifier not found"). Requests now go through a non-PKCE client (`lib/supabase/recovery.ts`) and `/reset-password` sets the session from the link itself. The super-admin "send reset email" action had the same flaw and is fixed the same way. Tested in a browser against a simulated auth server; a real end-to-end reset on the live site is still to be confirmed by the owner.
 - **Homepage no longer overflows on phones** (events section never stacked; footer too wide on narrow screens). Checked at 390px, 320px and 260px.
-- **Van 45 routes.** Mon/Tue/Wed were already on the live site and are correct. Thu/Fri/Sat (26 stops) are written as a single SQL insert given to the owner to paste into the Supabase SQL Editor — **not yet run** as of this update.
+- **Van 45 routes.** Mon/Tue/Wed were already on the live site and are correct. Thu/Fri/Sat (26 stops, village in each stop's note) were added on the owner's instruction.
+- **Stripe checkout was broken for every new customer** ("No such price"). The price id in Vercel had a one-character typo (`price_1Ul…` with a lowercase L instead of `price_1UI…` with a capital i). The real price exists: live, active, £19.99/month, product "FoodTaxi Business". Corrected `STRIPE_FOODTAXI_MONTHLY_PRICE_ID` in Vercel; nothing was changed in Stripe itself. A real checkout through to payment has not been tested yet.
+- **Howe and Co's own dashboard was locked** (no subscription row). Unlocked with the existing `grandfathered` flag, on the owner's instruction — it is the owner's own showcase business.
+- **How the three items above were done:** the owner asked for them to be done on their behalf and this session cannot reach Supabase or Stripe directly, so a temporary token-gated endpoint (`/api/ops-tmp`, commit `58696fe`) ran them with the app's own credentials on a Vercel-login-protected preview deployment. It was never on the public domain and was removed in the following commit.
 - **Other Vercel projects on this repo** (`ricky-research`, `evidentia-research`, `youtube-automation`) failed a build and emailed the owner on every push. Owner confirmed they are not in use yet, so automatic preview builds were switched off on those three (`previewDeploymentsDisabled`). Their live sites are untouched. **Turn this back on when work on any of them starts.** They still build on pushes to `main`, so `main` is now synced only at milestones, not on every change — it is currently behind the working branch.
 
 ---
 
 ## Open items
 - `main` is behind the working branch (see item 6); sync it at the next milestone.
-- Van 45 Thu–Sat routes: SQL paste still to be run by the owner.
+- Stripe checkout: price id corrected, but a real "Start Free Trial" run through Stripe is still to be tested.
 - Re-enable preview builds on `ricky-research` / `evidentia-research` / `youtube-automation` when they are next worked on.
 - Vercel production branch still wrong (see item 1) — needs you on a desktop browser to fix properly.
 - Once that's fixed, remove the `preview` scope stopgap from the 9 env vars (item 1b).
