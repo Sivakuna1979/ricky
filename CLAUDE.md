@@ -5,9 +5,17 @@
   Don't leave FoodTaxi work on `claude/*` session branches: work stranded there is
   how fixes "vanished" and old bugs came back.
 - The live site is the Vercel project `food-taxi` (team "food-taxi-s-projects").
-  Production branch = `main`, so a push to `main` publishes the site automatically.
-- Don't point `www.thefoodtaxi.com` at preview builds by hand. If the live site
-  doesn't match `main`, fix that instead.
+  The intended production branch is `main`.
+- **Checked 2026-12-04 13:35 UTC: a push to `main` does NOT publish yet.** Vercel's
+  Production Branch setting still names an old branch, so `main` builds come out with
+  `target: null` and `www.thefoodtaxi.com` keeps serving whatever it was last pointed at.
+  No tool available to a session can change that setting; the owner has to do it once
+  on a desktop: vercel.com → food-taxi → Settings → Git → Production Branch → `main`.
+- Until then, after each push: wait for the **`main`** build of your commit to be READY,
+  then point `www.thefoodtaxi.com` at that build (`assign_alias`; the apex domain
+  redirects to `www`). Only ever alias a build of `main`'s head, never a session-branch
+  build, so the live site always equals `main`. Once a `main` build shows
+  `target: production`, stop aliasing by hand and delete this bullet.
 - After pushing, check the deploy is READY in Vercel, then test the real page
   (Vercel MCP `web_fetch_vercel_url` works on protected preview URLs).
 
