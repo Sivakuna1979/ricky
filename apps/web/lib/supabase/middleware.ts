@@ -49,6 +49,11 @@ export async function updateSession(request: NextRequest) {
   if (guarded.some(p => path.startsWith(p)) && !user) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
+    // The Driver screen opens from its own Home Screen icon — after signing
+    // in, go back to it rather than to the main dashboard. (One fixed path,
+    // not a general "next" parameter, so it cannot be used to redirect
+    // someone elsewhere.)
+    url.search = path.startsWith('/dashboard/driver') ? '?next=/dashboard/driver' : url.search
     const redirectResponse = NextResponse.redirect(url)
     supabaseResponse.cookies.getAll().forEach(cookie => {
       redirectResponse.cookies.set(cookie.name, cookie.value, cookie)

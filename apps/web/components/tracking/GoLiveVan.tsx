@@ -10,7 +10,8 @@
 //     locks or another app is opened; that is why the van used to look stuck.
 //
 // Also here: today's route, with the controls to correct or change it.
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
+import { useVanGps } from '@/lib/tracking/useVanGps'
 
 const card = { borderRadius: 14, background: '#fff', border: '1px solid #e5e7eb', padding: 16, marginBottom: 12 }
 const btn = (bg = '#f3f4f6', color = '#374151') => ({ padding: '8px 12px', borderRadius: 9, border: 'none', background: bg, color, fontWeight: 700, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' as const })
@@ -32,12 +33,8 @@ function ago(s: number | null | undefined) {
 }
 
 export function GoLiveVan({ van, businessSlug }: any) {
-  const [sharing, setSharing] = useState(false)
-  const [sent, setSent] = useState(0)
-  const [failed, setFailed] = useState(0)
-  const [accuracy, setAccuracy] = useState<number | null>(null)
-  const [error, setError] = useState('')
-  const [gap, setGap] = useState('')
+  const gps = useVanGps(van.id)
+  const { sharing, sent, failed, accuracy, error, gap } = gps
   const [status, setStatus] = useState<any>(null)
   const [session, setSession] = useState<any>(undefined)   // undefined = loading, null = none today
   const [busy, setBusy] = useState('')
@@ -45,14 +42,6 @@ export function GoLiveVan({ van, businessSlug }: any) {
   const [copied, setCopied] = useState('')
   const [newStop, setNewStop] = useState({ name: '', time: '' })
 
-  const watchRef = useRef<any>(null)
-  const wakeRef = useRef<any>(null)
-  const lastSentRef = useRef(0)
-  const lastFixRef = useRef(0)
-  const lastAccRef = useRef(99999)
-  const hiddenAtRef = useRef<number | null>(null)
-  const sharingRef = useRef(false)
-  useEffect(() => { sharingRef.current = sharing }, [sharing])
 
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date())
 
@@ -73,79 +62,8 @@ export function GoLiveVan({ van, businessSlug }: any) {
     return () => clearInterval(t)
   }, [loadStatus, loadSession])
 
-  /* ── Browser GPS ──────────────────────────────────────────────── */
-  const acquireWake = async () => { try { wakeRef.current = await (navigator as any).wakeLock?.request?.('screen') } catch {} }
-
-  const startWatch = () => {
-    if (watchRef.current != null) navigator.geolocation.clearWatch(watchRef.current)
-    watchRef.current = navigator.geolocation.watchPosition(
-      async (pos) => {
-        const acc = pos.coords.accuracy ?? 9999
-        const now = Date.now()
-        lastFixRef.current = now
-        // Coarse fixes (Wi-Fi / mast guesses) can be miles out — wait for real GPS.
-        if (acc > 150) return
-        const throttled = now - lastSentRef.current < 5000
-        const bigImprovement = acc < lastAccRef.current - 40
-        if (throttled && !bigImprovement) return
-        lastSentRef.current = now
-        lastAccRef.current = acc
-        setAccuracy(Math.round(acc))
-        try {
-          const res = await fetch(`/api/tracking/${van.id}/location`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, heading: pos.coords.heading ?? null, speed: pos.coords.speed ?? null, accuracy: acc, timestamp: pos.timestamp }),
-          })
-          if (res.ok) { setSent(n => n + 1); setFailed(0) } else setFailed(n => n + 1)
-        } catch { setFailed(n => n + 1) }   // no signal: the next fix is sent as soon as it returns
-      },
-      (err) => setError(err.code === 1 ? 'Location permission denied — allow location for this site in your phone settings.' : `GPS problem: ${err.message}`),
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
-    )
-  }
-
-  const goLive = async () => {
-    setError(''); setGap('')
-    if (!navigator.geolocation) { setError('This phone does not support GPS in the browser.'); return }
-    try {
-      await fetch(`/api/tracking/${van.id}/start`, { method: 'POST' })
-      await acquireWake()
-      lastFixRef.current = Date.now()
-      startWatch()
-      setSharing(true)
-    } catch (e: any) { setError(e.message) }
-  }
-
-  const stop = async () => {
-    if (watchRef.current != null) navigator.geolocation.clearWatch(watchRef.current)
-    watchRef.current = null
-    try { await wakeRef.current?.release?.() } catch {}
-    await fetch(`/api/tracking/${van.id}/stop`, { method: 'POST' }).catch(() => {})
-    setSharing(false)
-    loadStatus()
-  }
-
-  // The phone drops the screen-on lock and stops GPS whenever this page goes
-  // to the background. Tell the driver it happened, and pick straight back up.
-  useEffect(() => {
-    const onVis = () => {
-      if (!sharingRef.current) return
-      if (document.visibilityState === 'hidden') { hiddenAtRef.current = Date.now(); return }
-      const from = hiddenAtRef.current
-      hiddenAtRef.current = null
-      if (from && Date.now() - from > 20000) {
-        const f = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-        setGap(`Tracking stopped from ${f(from)} to ${f(Date.now())} because this page was not on screen. Customers saw the van's last position during that time.`)
-      }
-      acquireWake(); startWatch()
-    }
-    // If GPS goes quiet for 30 seconds while the page is on screen, restart it.
-    const watchdog = setInterval(() => {
-      if (sharingRef.current && document.visibilityState === 'visible' && Date.now() - lastFixRef.current > 30000) { lastFixRef.current = Date.now(); startWatch() }
-    }, 10000)
-    document.addEventListener('visibilitychange', onVis)
-    return () => { document.removeEventListener('visibilitychange', onVis); clearInterval(watchdog); if (watchRef.current != null) navigator.geolocation.clearWatch(watchRef.current) }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const goLive = gps.goLive
+  const stop = async () => { await gps.stop(); loadStatus() }
 
   /* ── Route actions ────────────────────────────────────────────── */
   const call = async (key: string, url: string, method: string, body?: any) => {
@@ -209,36 +127,23 @@ export function GoLiveVan({ van, businessSlug }: any) {
         )}
       </div>
 
-      {/* ── Tracking app (recommended) ── */}
+      {/* ── FoodTaxi Driver screen ── */}
       <div style={card}>
-        <div style={{ fontWeight: 800, fontSize: 15, color: '#111' }}>📱 Tracking app on the driver's phone <span style={{ fontSize: 11, fontWeight: 800, color: '#059669', background: '#d1fae5', padding: '2px 8px', borderRadius: 8, marginLeft: 4 }}>Recommended</span></div>
-        <p style={{ fontSize: 13, color: '#4b5563', lineHeight: 1.55, margin: '8px 0 10px' }}>
-          A web page can only send GPS while it is open on screen. A tracking app keeps sending with the phone locked and in your pocket, so customers see the van move for the whole round.
+        <div style={{ fontWeight: 800, fontSize: 15, color: '#111' }}>📱 FoodTaxi Driver screen <span style={{ fontSize: 11, fontWeight: 800, color: '#059669', background: '#d1fae5', padding: '2px 8px', borderRadius: 8, marginLeft: 4 }}>For the van</span></div>
+        <p style={{ fontSize: 13, color: '#4b5563', lineHeight: 1.55, margin: '8px 0 12px' }}>
+          One big screen for the phone in the van: GO LIVE, the next stop, and Arrived / Left buttons. It keeps the phone's screen awake so the position keeps sending. Add it to the Home Screen and it opens like an app.
         </p>
-        {status?.appAddress ? (
-          <>
-            <ol style={{ fontSize: 13, color: '#374151', lineHeight: 1.6, margin: '0 0 10px', paddingLeft: 20 }}>
-              <li>Install the free app <b>Traccar Client</b> from the App Store or Google Play.</li>
-              <li>In the app, set <b>Server URL</b> to this van's private address (below).</li>
-              <li>Set location accuracy to <b>High</b> and the interval to <b>10 seconds</b>.</li>
-              <li>Allow location <b>"Always"</b> when the phone asks, then switch the service <b>on</b> at the start of the round and <b>off</b> at the end.</li>
-            </ol>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'stretch', flexWrap: 'wrap' }}>
-              <code style={{ flex: '1 1 200px', minWidth: 0, padding: '9px 10px', borderRadius: 9, background: '#f3f4f6', fontSize: 11, color: '#111', overflowWrap: 'anywhere', lineHeight: 1.4 }}>{status.appAddress}</code>
-              <button onClick={() => copy('addr', status.appAddress)} style={btn('#111827', '#fff')}>{copied === 'addr' ? 'Copied ✓' : 'Copy address'}</button>
-            </div>
-            <p style={{ fontSize: 11, color: '#9ca3af', margin: '8px 0 0', lineHeight: 1.5 }}>Keep this address private: anyone who has it can send a position for this van. The app OwnTracks (HTTP mode) works with the same address.</p>
-          </>
-        ) : status ? (
-          <p style={{ fontSize: 13, color: '#b45309', margin: 0 }}>The private address is not available yet (the server is missing its secret key). Use GO LIVE below for now.</p>
-        ) : null}
+        <a href="/dashboard/driver" style={{ display: 'inline-block', padding: '12px 20px', borderRadius: 12, background: '#111827', color: '#fff', fontWeight: 800, fontSize: 14, textDecoration: 'none' }}>Open the Driver screen →</a>
+        <p style={{ fontSize: 12, color: '#6b7280', margin: '10px 0 0', lineHeight: 1.5 }}>
+          It sends the position while it is the screen in front. If the phone locks or another app is opened, sending pauses and carries on by itself when you come back.
+        </p>
       </div>
 
       {/* ── Browser GO LIVE ── */}
       <div style={card}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 160px', minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: 15, color: '#111' }}>🌐 Or share from this page</div>
+            <div style={{ fontWeight: 800, fontSize: 15, color: '#111' }}>🟢 Or share from this page</div>
             <div style={{ fontSize: 12, color: '#6b7280', marginTop: 2 }}>
               {sharing ? `Sending — ${sent} position${sent === 1 ? '' : 's'} sent${accuracy != null ? ` · ±${accuracy} m` : ' · getting GPS…'}${failed > 1 ? ' · no signal, retrying' : ''}` : 'Works only while this page stays open and the screen stays on.'}
             </div>
@@ -265,6 +170,20 @@ export function GoLiveVan({ van, businessSlug }: any) {
           With the recommended setting, the van's position is never shown outside your working hours, even if tracking is left on — so where the van is kept overnight stays private. Positions older than 15 minutes are never shown.
         </p>
       </div>
+
+      {/* ── Advanced: a GPS tracker or tracking app ── */}
+      {status?.appAddress && (
+        <details style={{ ...card, padding: '12px 16px' }}>
+          <summary style={{ fontWeight: 700, fontSize: 13, color: '#374151', cursor: 'pointer' }}>Advanced: connect a GPS tracker</summary>
+          <p style={{ fontSize: 12, color: '#4b5563', lineHeight: 1.55, margin: '10px 0' }}>
+            A GPS tracker box wired into the van, or a tracking app, can send the van's position to this private address without anyone touching a phone. Keep the address private: anyone who has it can send a position for this van.
+          </p>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'stretch', flexWrap: 'wrap' }}>
+            <code style={{ flex: '1 1 200px', minWidth: 0, padding: '9px 10px', borderRadius: 9, background: '#f3f4f6', fontSize: 11, color: '#111', overflowWrap: 'anywhere', lineHeight: 1.4 }}>{status.appAddress}</code>
+            <button onClick={() => copy('addr', status.appAddress)} style={btn('#111827', '#fff')}>{copied === 'addr' ? 'Copied ✓' : 'Copy address'}</button>
+          </div>
+        </details>
+      )}
 
       {notice && <div style={{ ...card, background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: 13, fontWeight: 600 }}>{notice}</div>}
 
