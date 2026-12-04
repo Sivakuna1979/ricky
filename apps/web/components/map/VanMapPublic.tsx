@@ -72,6 +72,15 @@ function haversine(lat1: number, lng1: number, lat2: number, lng2: number): numb
   const a = Math.sin(dLat/2)**2 + Math.cos((lat1*Math.PI)/180)*Math.cos((lat2*Math.PI)/180)*Math.sin(dLng/2)**2
   return R*2*Math.asin(Math.sqrt(a))
 }
+// Business names, phones and slugs come from sign-up forms and are written
+// into popup HTML as strings — escape them so a name can never inject markup.
+function esc(v: any) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c] as string))
+}
+// The Google Places lookup (/api/places/nearby) is super-admin-only because
+// every call costs money, so on this public map it only ever produced a
+// "Not authorized" error. Off until a public, field-scoped source exists.
+const GOOGLE_LAYER_ENABLED = false
 function pinHtml(emoji: string, color: string, border = 'rgba(255,255,255,0.85)') {
   return `<div style="background:${color};border:2.5px solid ${border};border-radius:50% 50% 50% 0;width:34px;height:34px;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.35)"><span style="transform:rotate(45deg);font-size:15px">${emoji}</span></div>`
 }
@@ -324,12 +333,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
   const [locating, setLocating]         = useState(false)
   const [locError, setLocError]         = useState('')
   const [showFoodTaxi, setShowFoodTaxi] = useState(true)
-  // Off by default — /api/map-data (fetchGoogle's backend) is deliberately
-  // super_admin-only (it mixes business owner emails and unfiltered raw
-  // data with no public field allowlist), so every real visitor's fetch
-  // here always 403s. A real public "Google Businesses" layer needs its
-  // own field-scoped endpoint — explicitly a LATER item, not fixed here.
-  const [showGoogle, setShowGoogle]     = useState(false)
+  const [showGoogle, setShowGoogle]     = useState(GOOGLE_LAYER_ENABLED)
   const [typeFilters, setTypeFilters]   = useState<Set<string>>(new Set())
 
   const toggleType = (key: string) => setTypeFilters(prev => {
@@ -338,6 +342,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
 
   /* ── Fetch Google Places ─────────────────────────────────────── */
   const fetchGoogle = useCallback(async (lat: number, lng: number) => {
+    if (!GOOGLE_LAYER_ENABLED) return
     const now = Date.now()
     if (now - lastFetchRef.current < 30000) return
     lastFetchRef.current = now
@@ -387,13 +392,15 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
   }, [])
 
   /* ── Fetch FoodTaxi vans ─────────────────────────────────────── */
-  const fetchFoodTaxi = useCallback(async (lat: number, lng: number) => {
+  // From the public business list (a live van's real GPS position when it
+  // has pinged recently, otherwise the registered postcode). The richer
+  // /api/map-data is super-admin-only, so it returned nothing to visitors.
+  const fetchFoodTaxi = useCallback(async (_lat?: number, _lng?: number) => {
     try {
-      const res  = await fetch(`/api/map-data?lat=${lat}&lng=${lng}&radius=50`)
-      const data = await res.json()
-      const vans: FoodTaxiVan[] = []
-      for (const v of data.live_vans  ?? []) vans.push({ id:v.id, name:v.vans?.name??'FoodTaxi Van', lat:v.latitude, lng:v.longitude, van_type:v.vans?.van_type, phone:v.vans?.phone, slug:v.vans?.slug, isLive:true })
-      for (const b of data.businesses ?? []) vans.push({ id:b.id, name:b.name, lat:b.latitude, lng:b.longitude, van_type:b.van_type, phone:b.phone, slug:b.slug, isLive:false })
+      const list = await fetch('/api/foodtaxi-businesses').then(r => r.json())
+      const vans: FoodTaxiVan[] = (Array.isArray(list) ? list : [])
+        .filter((b: any) => b.lat != null && b.lng != null)
+        .map((b: any) => ({ id: b.slug, name: b.name, lat: b.lat, lng: b.lng, van_type: b.business_type, slug: b.slug, isLive: !!b.isLive }))
       setFoodTaxiVans(vans)
     } catch {}
   }, [])
@@ -520,13 +527,13 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
       const mapsUrl=`https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}&travelmode=driving`
       const textColor = mapDark?'#fff':'#111'
       const popup=`<div style="font-family:system-ui,sans-serif;min-width:200px">
-        <div style="font-weight:800;font-size:15px;margin-bottom:4px;color:${textColor}">🚐 ${v.name}</div>
+        <div style="font-weight:800;font-size:15px;margin-bottom:4px;color:${textColor}">🚐 ${esc(v.name)}</div>
         ${v.isLive?'<span style="background:#22c55e;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:800">🟢 LIVE</span>':'<span style="background:#f97316;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">✓ Registered</span>'}
         ${dist!=null?`<div style="font-size:12px;color:#888;margin-top:6px">📍 ${dist.toFixed(1)} mi · ~${eta} min</div>`:''}
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
-          ${v.phone?`<a href="tel:${v.phone}" style="padding:6px 11px;background:#10b981;color:#fff;border-radius:8px;text-decoration:none;font-size:12px;font-weight:700">📞 Call</a>`:''}
+          ${v.phone?`<a href="tel:${esc(v.phone)}" style="padding:6px 11px;background:#10b981;color:#fff;border-radius:8px;text-decoration:none;font-size:12px;font-weight:700">📞 Call</a>`:''}
           <a href="${mapsUrl}" target="_blank" rel="noopener" style="padding:6px 11px;background:#f97316;color:#fff;border-radius:8px;text-decoration:none;font-size:12px;font-weight:700">🗺 Navigate</a>
-          ${v.slug?`<a href="/van/${v.slug}" style="padding:6px 11px;background:#6366f1;color:#fff;border-radius:8px;text-decoration:none;font-size:12px;font-weight:700">🍽 Menu</a>`:''}
+          ${v.slug?`<a href="/van/${encodeURIComponent(v.slug)}" style="padding:6px 11px;background:#6366f1;color:#fff;border-radius:8px;text-decoration:none;font-size:12px;font-weight:700">🍽 Menu</a>`:''}
         </div>
       </div>`
       ftMarkers.current.push(L.marker([v.lat,v.lng],{icon}).addTo(mapRef.current).bindPopup(popup,{ autoClose:false, closeOnClick:false }))
@@ -608,7 +615,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
         {!loading && googlePlaces.length>0 && <div style={{ position:'absolute', bottom:12, left:12, background:'rgba(0,0,0,0.72)', color:'#fff', padding:'5px 12px', borderRadius:12, fontSize:12, fontWeight:600, zIndex:1000 }}>{googlePlaces.length} food businesses · {radiusMiles} mi radius</div>}
         {/* Legend */}
         <div style={{ position:'absolute', top:12, right:12, background:mapDark?'rgba(0,0,0,0.72)':'rgba(255,255,255,0.88)', backdropFilter:'blur(8px)', padding:'8px 12px', borderRadius:12, zIndex:1000, display:'flex', flexDirection:'column', gap:5 }}>
-          {[['#22c55e','Live FoodTaxi Van'],['#f97316','Google Business'],['#60a5fa','You Are Here']].map(([c,l])=>(
+          {[['#22c55e','Live FoodTaxi Van'],['#f97316','FoodTaxi Business'],['#60a5fa','You Are Here']].map(([c,l])=>(
             <div key={l} style={{ display:'flex', alignItems:'center', gap:6, fontSize:11, color:mapDark?'rgba(255,255,255,0.7)':'#333' }}>
               <span style={{ width:10,height:10,borderRadius:'50%',background:c,display:'inline-block' }}/>{l}
             </div>

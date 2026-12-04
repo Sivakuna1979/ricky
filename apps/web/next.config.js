@@ -1,7 +1,7 @@
 // Phase N — security headers. Scoped against every external origin this app
 // actually calls from the BROWSER, found by grepping the codebase for
 // script/style/img/fetch targets: js.stripe.com (Stripe Terminal SDK),
-// unpkg.com + basemaps.cartocdn.com (Leaflet tiles/assets — VanMapPublic /
+// unpkg.com + tile.openstreetmap.org (Leaflet tiles/assets — VanMapPublic /
 // LiveVanTracker), *.supabase.co incl. wss:// (Supabase client + Realtime),
 // maps.googleapis.com / lh3.googleusercontent.com (Google Places photos,
 // already in images.remotePatterns below). next/font/google self-hosts
@@ -15,9 +15,9 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com",
   "style-src 'self' 'unsafe-inline' https://unpkg.com",
-  "img-src 'self' data: blob: https://*.supabase.co https://*.basemaps.cartocdn.com https://unpkg.com https://maps.googleapis.com https://lh3.googleusercontent.com",
+  "img-src 'self' data: blob: https://*.supabase.co https://*.tile.openstreetmap.org https://unpkg.com https://maps.googleapis.com https://lh3.googleusercontent.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://js.stripe.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://js.stripe.com https://api.postcodes.io",
   "frame-src https://js.stripe.com",
   "object-src 'none'",
   "base-uri 'self'",
