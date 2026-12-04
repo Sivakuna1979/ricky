@@ -13,7 +13,7 @@ async function getBusinessForMetadata(slug: string) {
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    const res = await fetch(`${url}/rest/v1/businesses?select=name,description,city,postcode,business_type&slug=eq.${encodeURIComponent(slug)}&limit=1`, {
+    const res = await fetch(`${url}/rest/v1/businesses?select=name,description,city,postcode,business_type,address,phone,latitude,longitude&slug=eq.${encodeURIComponent(slug)}&limit=1`, {
       headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: 'no-store',
     })
     if (!res.ok) return null
@@ -38,9 +38,42 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   }
 }
 
-export default function VanProfilePage({ params }: { params: { slug: string } }) {
+// Structured data (schema.org FoodEstablishment) so Google can read a
+// proper business listing without executing client JS — the same
+// already-public fields generateMetadata and the page itself show, never
+// anything new. Next.js dedupes this identical fetch against the one
+// generateMetadata already made for the same request.
+function buildJsonLd(business: any, slug: string) {
+  if (!business) return null
+  const siteUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thefoodtaxi.com'
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FoodEstablishment',
+    name: business.name,
+    url: `${siteUrl}/van/${slug}`,
+    ...(business.business_type ? { servesCuisine: business.business_type } : {}),
+    ...(business.phone ? { telephone: business.phone } : {}),
+    ...((business.address || business.city || business.postcode) ? {
+      address: {
+        '@type': 'PostalAddress',
+        ...(business.address ? { streetAddress: business.address } : {}),
+        ...(business.city ? { addressLocality: business.city } : {}),
+        ...(business.postcode ? { postalCode: business.postcode } : {}),
+        addressCountry: 'GB',
+      },
+    } : {}),
+    ...((business.latitude && business.longitude) ? {
+      geo: { '@type': 'GeoCoordinates', latitude: business.latitude, longitude: business.longitude },
+    } : {}),
+  }
+}
+
+export default async function VanProfilePage({ params }: { params: { slug: string } }) {
+  const business = await getBusinessForMetadata(params.slug)
+  const jsonLd = buildJsonLd(business, params.slug)
   return (
     <Suspense fallback={null}>
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />}
       <VanProfileClient slug={params.slug} />
     </Suspense>
   )

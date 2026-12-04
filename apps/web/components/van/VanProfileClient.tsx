@@ -643,6 +643,28 @@ export default function VanProfileClient({ slug }: { slug: string }) {
         <LiveVanTracker vanId={vans?.[0]?.id} vanName={vans?.[0]?.name ?? business.name} logo={brand?.logo} height="280px" />
       </div>
 
+      {/* Today's Route — only when a real route session is running (stopSource
+          'actual'); otherwise this would just duplicate the schedule template
+          shown below with no real visited/current data to add. */}
+      {data?.liveStatus?.stopSource === 'actual' && data?.liveStatus?.routeStops?.length > 0 && (
+        <div style={{ padding:'0 16px 12px' }}>
+          <h2 style={{ fontSize:18, fontWeight:800, color:'#fff', margin:'0 0 12px' }}>🛣 Today's Route</h2>
+          <div style={{ background:'#0d1427', border:'1px solid #1e2a45', borderRadius:12, padding:'4px 14px' }}>
+            {data.liveStatus.routeStops.map((s: any, i: number) => (
+              <div key={i} style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 0', borderBottom: i < data.liveStatus.routeStops.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
+                <span style={{ fontSize:16, width:20, textAlign:'center', flexShrink:0 }}>{s.current ? '📍' : s.visited ? '✅' : '⏳'}</span>
+                <div style={{ flex:1 }}>
+                  <div style={{ fontSize:14, fontWeight:700, color: s.current ? 'var(--brand, #f97316)' : s.visited ? '#6b7280' : '#e5e7eb', textDecoration: s.visited && !s.current ? 'line-through' : 'none' }}>
+                    {s.location_name}
+                  </div>
+                  <div style={{ fontSize:11, color:'#6b7280' }}>{s.scheduled_arrival}{s.current ? ' · here now' : s.visited ? ' · visited' : ' · next'}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Schedule — calendar day tabs, one day's stops at a time */}
       <div style={{ padding:'0 16px 20px' }}>
         <h2 style={{ fontSize:18, fontWeight:800, color:'#fff', margin:'0 0 12px' }}>📍 Where We'll Be</h2>

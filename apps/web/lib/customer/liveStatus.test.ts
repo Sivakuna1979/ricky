@@ -22,6 +22,19 @@ function adminThatThrows() {
   return { from: vi.fn(() => { throw new Error('db down') }) } as any
 }
 
+// Supports both the live_locations staleness lookup and the van_schedule
+// fallback chain, discriminated by table name.
+function adminWithLocationAndSchedule(location: { recorded_at: string } | null, scheduleStops: any[] | null = []) {
+  return {
+    from: vi.fn((table: string) => {
+      if (table === 'live_locations') {
+        return { select: () => ({ eq: () => ({ order: () => ({ limit: () => ({ maybeSingle: () => ({ data: location }) }) }) }) }) }
+      }
+      return { select: () => ({ eq: () => ({ eq: () => ({ order: () => ({ data: scheduleStops }) }) }) }) }
+    }),
+  } as any
+}
+
 const van = { id: 'van1', tracking_status: 'offline', accepts_online_orders: true }
 
 beforeEach(() => {
@@ -112,6 +125,60 @@ describe('getVanLiveStatus', () => {
     vi.mocked(getSessionForDate).mockResolvedValue(null)
     const admin = adminThatThrows()
     await expect(getVanLiveStatus(admin, van)).resolves.toMatchObject({ tradingStatus: 'NOT_TRADING', stopSource: 'none' })
+  })
+
+  it('treats a stale last GPS ping as NOT_TRADING even though tracking_status is "live" (dead-phone case)', async () => {
+    vi.mocked(getSessionForDate).mockResolvedValue(null)
+    // 30 minutes old — well past the 5-minute staleness window.
+    const admin = adminWithLocationAndSchedule({ recorded_at: '2026-06-17T08:30:00.000Z' })
+    const result = await getVanLiveStatus(admin, { ...van, tracking_status: 'live' })
+    expect(result.tradingStatus).toBe('NOT_TRADING')
+  })
+
+  it('stays LIVE_NOW when the last GPS ping is recent', async () => {
+    vi.mocked(getSessionForDate).mockResolvedValue(null)
+    // 2 minutes old — inside the 5-minute staleness window.
+    const admin = adminWithLocationAndSchedule({ recorded_at: '2026-06-17T08:58:00.000Z' })
+    const result = await getVanLiveStatus(admin, { ...van, tracking_status: 'live' })
+    expect(result.tradingStatus).toBe('LIVE_NOW')
+  })
+
+  it('treats tracking_status "live" with no GPS ping ever recorded as NOT_TRADING', async () => {
+    vi.mocked(getSessionForDate).mockResolvedValue(null)
+    const admin = adminWithLocationAndSchedule(null)
+    const result = await getVanLiveStatus(admin, { ...van, tracking_status: 'live' })
+    expect(result.tradingStatus).toBe('NOT_TRADING')
+  })
+
+  it('returns routeStops marking visited/current/pending stops from an active session', async () => {
+    vi.mocked(getSessionForDate).mockResolvedValue({
+      status: 'active',
+      stops: [
+        { status: 'departed', location_name: 'High Street', scheduled_arrival: '08:00' },
+        { status: 'arrived', location_name: 'Market Square', scheduled_arrival: '12:00', actual_arrival_at: '2026-06-17T11:58:00Z' },
+        { status: 'pending', location_name: 'Station Road', scheduled_arrival: '13:00' },
+      ],
+    })
+    const admin = adminWithSchedule([])
+    const result = await getVanLiveStatus(admin, van)
+    expect(result.routeStops).toEqual([
+      { location_name: 'High Street', scheduled_arrival: '08:00', visited: true, current: false },
+      { location_name: 'Market Square', scheduled_arrival: '12:00', visited: true, current: true },
+      { location_name: 'Station Road', scheduled_arrival: '13:00', visited: false, current: false },
+    ])
+  })
+
+  it('returns routeStops from the scheduled template (all unvisited) when there is no active session', async () => {
+    vi.mocked(getSessionForDate).mockResolvedValue(null)
+    const admin = adminWithSchedule([
+      { location_name: 'High Street', arrival_time: '08:00', departure_time: '08:30' },
+      { location_name: 'Park Lane', arrival_time: '10:00', departure_time: '10:30' },
+    ])
+    const result = await getVanLiveStatus(admin, van)
+    expect(result.routeStops).toEqual([
+      { location_name: 'High Street', scheduled_arrival: '08:00', visited: false, current: false },
+      { location_name: 'Park Lane', scheduled_arrival: '10:00', visited: false, current: false },
+    ])
   })
 
   it('orderingOpen defaults to true, and is false only when accepts_online_orders is explicitly false', async () => {
