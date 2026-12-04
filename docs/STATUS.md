@@ -40,8 +40,22 @@ Found and fixed along the way:
 - Public homepage map was showing "API KEY REQUIRED" watermarked tiles (CARTO ended anonymous access) — switched to plain OpenStreetMap tiles.
 - Public homepage was firing a "Not authorized" 403 toast for every visitor — a "Google Businesses" map toggle was calling a deliberately super-admin-only endpoint. Removed the toggle.
 - Sign-up/login/password-reset all failing with "Load failed" — root cause was item 1b above. Confirmed fixed.
+- Password reset specifically had two more bugs on top: the Supabase "Redirect URLs" allow-list was missing the `www.thefoodtaxi.com` variant (only had the bare apex domain, which 308-redirects to `www` — so Supabase rejected the redirect and bounced to the homepage instead), and the reset page itself never exchanged the PKCE `?code=` param for a session. Both fixed; a real reset now works end-to-end.
 
 Next: resume the walkthrough — add menu, add schedule, connect Stripe, take a test order.
+
+**5. Marketing-copy audit → 4 features actually built**
+
+User pasted flyer copy (hardwired tracker, live road list, SMS alerts, AI chat, SEO site, driver sat-nav) and asked to check it against the real system. Audit found most of it overstated — see commit `e1404cc` for the detailed before/after. Built the 4 items that were feasible now without jumping the plan's own step order:
+- **Auto-offline staleness fix** — a van stuck on `tracking_status='live'` from a dead phone no longer shows live forever; a GPS ping older than 5 minutes is treated as offline (`lib/customer/liveStatus.ts`).
+- **Live Road List** — the public van page now shows a real "Today's Route" card (visited/current/next stops) when a route session is active.
+- **Google-ready SEO** — added schema.org `FoodEstablishment` structured data to the van page; `sitemap.ts` now actually lists every active business's van page (previously excluded all of them).
+- **Driver sat-nav (cheap version)** — the driver's GO LIVE screen shows today's stops in order with a one-tap "navigate to next stop" Google Maps link.
+
+**Deliberately not built** (per your own plan / explicit discussion):
+- Hardwired GPS tracker device — hardware, not software; today's tracking is the driver's own phone browser. Needs a business decision on whether to source physical trackers, and the flyer copy should say "phone-based live tracking" unless that happens.
+- Proximity SMS alerts — this is Step 7 in the original plan (push notifications first, after Steps 2–6), left in its place.
+- 24/7 AI customer chat — new scope, real ongoing AI-API cost per customer message, needs its own cost/scope plan before building.
 
 ---
 
@@ -50,4 +64,5 @@ Next: resume the walkthrough — add menu, add schedule, connect Stripe, take a 
 - Once that's fixed, remove the `preview` scope stopgap from the 9 env vars (item 1b).
 - `ai_usage_log` migration unapplied.
 - `ANTHROPIC_API_KEY` not yet added as a GitHub Actions secret (the eval CI job no-ops without it).
-- Steps 2–7 of the new priority plan not started.
+- Flyer copy still shouldn't claim: hardwired tracker, SMS "nearby" alerts, or AI chat — none of these are built yet (see item 5).
+- Steps 2–7 of the new priority plan not started (Step 7 — push-based "van approaching" alerts — is the closest match to the SMS flyer claim, once its turn comes).
