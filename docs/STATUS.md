@@ -94,6 +94,7 @@ User pasted flyer copy (hardwired tracker, live road list, SMS alerts, AI chat, 
   - **The size difference itself is the owner's Safari zoom, not the site.** The same pages render at normal size in the other browser on the same phone; Safari on that phone is zoomed to roughly 130–150% for this site. A site cannot (and should not) override a visitor's zoom setting. Fix on the phone: Safari address bar → page menu → set zoom to 100%.
 - **Two sessions, one branch.** A second Claude session moved FoodTaxi work onto `main` and added `CLAUDE.md`. With the owner's go-ahead this session now pushes to `main` too (fast-forward, no conflicts). `CLAUDE.md` said a push to `main` publishes automatically; it does not yet (Vercel's Production Branch is still an old branch), so the file now says to point `www` at the `main` build after each push until the owner changes that setting.
 - **Map follow-up after checking live data:** 150 saved Google listings within 4 miles of Chessington. A listing is now treated as "already on FoodTaxi" by name only (sharing a postcode had hidden a neighbouring chip shop), and the Google layer shows the nearest 80.
+- **Failure emails from the three unused projects, again.** With all work now on `main`, `ricky-research`, `evidentia-research` and `youtube-automation` tried (and failed) a production build on every push. Their builds are now skipped entirely: each has its "Ignored Build Step" set to `exit 0` (2026-12-04 13:35 UTC), on top of the earlier preview-build switch-off. Their settings and domains are otherwise untouched. **To use one of these projects again:** Vercel → that project → Settings → Git → Ignored Build Step → clear the command (and re-enable preview deployments).
 - **Known, not fixed:** the food-type dropdown and shortcut buttons on the search bar are passed along in the link but the results map ignores them (it has its own filter chips underneath).
 
 ---
@@ -101,7 +102,7 @@ User pasted flyer copy (hardwired tracker, live road list, SMS alerts, AI chat, 
 ## Open items
 - `main` is behind the working branch (see item 6); sync it at the next milestone.
 - Stripe checkout: price id corrected, but a real "Start Free Trial" run through Stripe is still to be tested.
-- Re-enable preview builds on `ricky-research` / `evidentia-research` / `youtube-automation` when they are next worked on.
+- Re-enable builds on `ricky-research` / `evidentia-research` / `youtube-automation` when they are next worked on (clear the Ignored Build Step and re-enable preview deployments — see item 7).
 - Vercel production branch still wrong (see item 1) — needs you on a desktop browser to fix properly.
 - Once that's fixed, remove the `preview` scope stopgap from the 9 env vars (item 1b).
 - `ai_usage_log` migration unapplied.
