@@ -38,9 +38,21 @@ const STEPS = [
 
 function Stepper({ step }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 40 }}>
+    <div className="ft-stepper" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 40 }}>
+      {/* Four steps with fixed-width connectors and labels are wider than a
+          phone. On small screens the connectors flex and only the current
+          step keeps its label (the others collapse to zero width, keeping
+          their height so the circles stay level). */}
+      <style>{`
+        @media(max-width:480px){
+          .ft-stepper .ft-step{flex:1 1 0;min-width:0}
+          .ft-stepper .ft-step:last-child{flex:0 0 auto}
+          .ft-stepper .ft-step-line{width:auto!important;flex:1 1 0;min-width:6px;margin-left:4px!important;margin-right:4px!important}
+          .ft-stepper .ft-step-label:not(.ft-step-active){width:0;overflow:hidden}
+        }
+      `}</style>
       {STEPS.map((s, i) => (
-        <div key={s.n} style={{ display: 'flex', alignItems: 'center' }}>
+        <div key={s.n} className="ft-step" style={{ display: 'flex', alignItems: 'center' }}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <div style={{
               width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -53,10 +65,10 @@ function Stepper({ step }) {
             }}>
               {step > s.n ? '✓' : s.n}
             </div>
-            <span style={{ fontSize: 11, fontWeight: 600, color: step === s.n ? '#f97316' : 'rgba(255,255,255,0.3)', whiteSpace: 'nowrap' }}>{s.label}</span>
+            <span className={step === s.n ? 'ft-step-label ft-step-active' : 'ft-step-label'} style={{ fontSize: 11, fontWeight: 600, color: step === s.n ? '#f97316' : 'rgba(255,255,255,0.3)', whiteSpace: 'nowrap' }}>{s.label}</span>
           </div>
           {i < STEPS.length - 1 && (
-            <div style={{ width: 48, height: 2, background: step > s.n + 1 ? '#10b981' : step > s.n ? 'rgba(249,115,22,0.5)' : 'rgba(255,255,255,0.07)', margin: '0 8px', marginBottom: 22, flexShrink: 0 }} />
+            <div className="ft-step-line" style={{ width: 48, height: 2, background: step > s.n + 1 ? '#10b981' : step > s.n ? 'rgba(249,115,22,0.5)' : 'rgba(255,255,255,0.07)', margin: '0 8px', marginBottom: 22, flexShrink: 0 }} />
           )}
         </div>
       ))}
@@ -250,6 +262,9 @@ export default function EventsPage() {
         @media(max-width:600px){
           .ev-two-col{grid-template-columns:1fr!important}
           .ev-type-grid{grid-template-columns:repeat(3,1fr)!important}
+        }
+        @media(max-width:380px){
+          .ev-type-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
         }
       `}</style>
       <Navbar />

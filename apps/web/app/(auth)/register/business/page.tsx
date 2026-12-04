@@ -187,7 +187,10 @@ export default function BusinessRegisterPage() {
         </div>
 
         {/* Step progress */}
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 28, gap: 0 }}>
+        <div className="ft-reg-steps" style={{ display: 'flex', alignItems: 'center', marginBottom: 28, gap: 0 }}>
+          {/* At very narrow widths (large text / zoom) three nowrap labels
+              don't fit: keep only the current step's label. */}
+          <style>{`@media(max-width:360px){.ft-reg-steps .ft-reg-label:not(.ft-reg-active){width:0;overflow:hidden}}`}</style>
           {STEPS.map((label, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
@@ -202,7 +205,7 @@ export default function BusinessRegisterPage() {
                 }}>
                   {i < step ? '✓' : i + 1}
                 </div>
-                <span style={{ fontSize: 10, fontWeight: 600, color: i === step ? '#f97316' : 'rgba(255,255,255,.3)', whiteSpace: 'nowrap' }}>{label}</span>
+                <span className={i === step ? 'ft-reg-label ft-reg-active' : 'ft-reg-label'} style={{ fontSize: 10, fontWeight: 600, color: i === step ? '#f97316' : 'rgba(255,255,255,.3)', whiteSpace: 'nowrap' }}>{label}</span>
               </div>
               {i < STEPS.length - 1 && (
                 <div style={{ flex: 1, height: 2, background: i < step ? '#10b981' : 'rgba(255,255,255,.08)', margin: '0 6px', marginBottom: 18 }} />

@@ -627,6 +627,14 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
       {showCards && ftBizList.length > 0 && (
         <div style={{ marginTop:20 }}>
           <div style={{ fontSize:12, fontWeight:800, color:'#f97316', letterSpacing:1, textTransform:'uppercase', marginBottom:10 }}>⭐ Order Online — On FoodTaxi</div>
+          {/* On phones the logo/text/button row has no room: the text column
+              collapsed to one word per line. Let the text drop under the logo
+              when it gets tight and give the button its own full-width row. */}
+          <style>{`
+            .ft-biz-card{flex-wrap:wrap}
+            .ft-biz-card .ft-biz-text{flex:1 1 150px!important}
+            @media(max-width:520px){.ft-biz-card .ft-biz-cta{flex:1 0 100%!important;text-align:center}}
+          `}</style>
           {[...ftBizList]
             .sort((a: any, b: any) => {
               if (!distRef) return 0
@@ -637,14 +645,14 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
             .map((b: any) => {
               const dist = distRef && b.lat != null ? haversine(distRef.lat, distRef.lng, b.lat, b.lng) : null
               return (
-                <a key={b.slug} href={`/van/${b.slug}`}
+                <a key={b.slug} href={`/van/${b.slug}`} className="ft-biz-card"
                   style={{ display:'flex', alignItems:'center', gap:14, background:'linear-gradient(135deg,rgba(249,115,22,0.18),rgba(234,88,12,0.10))', border:'2px solid rgba(249,115,22,0.5)', borderRadius:18, padding:'18px 18px', marginBottom:10, textDecoration:'none', color:'#fff', boxShadow:'0 4px 20px rgba(249,115,22,0.15)' }}>
                   {b.logo ? (
                     <img src={b.logo} alt={b.name} style={{ width:64, height:64, borderRadius:14, objectFit:'cover', border:'2px solid rgba(255,255,255,0.15)', flexShrink:0 }} />
                   ) : (
                     <div style={{ width:64, height:64, borderRadius:14, background:'linear-gradient(135deg,#f97316,#ea580c)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:30, flexShrink:0 }}>🍽️</div>
                   )}
-                  <div style={{ flex:1, minWidth:0 }}>
+                  <div className="ft-biz-text" style={{ flex:1, minWidth:0 }}>
                     <div style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
                       <div style={{ fontWeight:900, fontSize:17 }}>{b.name}</div>
                       <span style={{ background:'#10b981', color:'#fff', fontSize:9, fontWeight:800, padding:'2px 8px', borderRadius:8, letterSpacing:0.5 }}>✓ VERIFIED</span>
@@ -655,7 +663,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
                     </div>
                     <div style={{ fontSize:11, color:'#6ee7b7', fontWeight:700, marginTop:3 }}>Online ordering · Live schedule · Instant confirmation</div>
                   </div>
-                  <div style={{ background:'linear-gradient(135deg,#f97316,#ea580c)', color:'#fff', borderRadius:12, padding:'12px 16px', fontSize:14, fontWeight:800, flexShrink:0 }}>Order →</div>
+                  <div className="ft-biz-cta" style={{ background:'linear-gradient(135deg,#f97316,#ea580c)', color:'#fff', borderRadius:12, padding:'12px 16px', fontSize:14, fontWeight:800, flexShrink:0 }}>Order →</div>
                 </a>
               )
             })}
