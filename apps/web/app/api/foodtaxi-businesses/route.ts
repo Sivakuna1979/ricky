@@ -1,9 +1,7 @@
 // @ts-nocheck
 import { NextRequest, NextResponse } from 'next/server'
+import { LIVE_STALE_MS } from '@/lib/tracking/liveness'
 
-// A van pinging its GPS less often than this counts as stale — fall back to
-// the business's registered address rather than show a frozen live pin.
-const LIVE_STALE_MS = 5 * 60 * 1000
 
 export async function GET(_req: NextRequest) {
   try {

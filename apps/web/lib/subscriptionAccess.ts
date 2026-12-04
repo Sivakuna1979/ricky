@@ -29,6 +29,16 @@ export async function getSubscriptionState(supabase: any, businessId: string): P
   return data ?? null
 }
 
+// A `subscriptions(...)` embed on a businesses query comes back as an array
+// while the relation is one-to-many, but as a single object once
+// subscriptions.business_id is unique (one-to-one). Reading `[0]` of that
+// object yields undefined — i.e. "no subscription" for a business that has
+// one — so every reader of the embed goes through here.
+export function embeddedSubscription(raw: any): SubscriptionState {
+  if (Array.isArray(raw)) return raw[0] ?? null
+  return raw ?? null
+}
+
 export function computeHasAccess(sub: SubscriptionState): boolean {
   if (!sub) return false
   if (sub.grandfathered) return true

@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { isSuperAdmin } from '@/lib/isSuperAdmin'
+import { createRecoveryRequestClient } from '@/lib/supabase/recovery'
 
 async function requireSuperAdmin() {
   const supabase = await createClient()
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
   const admin = await createAdminClient()
 
   if (action === 'reset') {
-    const { error } = await admin.auth.resetPasswordForEmail(email, {
+    const { error } = await createRecoveryRequestClient().auth.resetPasswordForEmail(email, {
       redirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://food-taxi.vercel.app'}/reset-password`,
     })
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })

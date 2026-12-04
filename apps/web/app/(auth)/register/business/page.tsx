@@ -68,6 +68,7 @@ function Field({ label, error, children }: any) {
 export default function BusinessRegisterPage() {
   const router = useRouter()
   const [alreadyLoggedIn, setAlreadyLoggedIn] = useState(false)
+  const [signedInEmail, setSignedInEmail] = useState('')
   const [step, setStep] = useState(0)
   const [loading, setLoading] = useState(false)
   const [serverError, setServerError] = useState('')
@@ -82,6 +83,15 @@ export default function BusinessRegisterPage() {
     const supabase = createClient()
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session?.user) return
+      // A platform admin with no business of their own belongs in the admin
+      // area, never in the sign-up form. (Routing only — /admin itself is
+      // guarded on the server.)
+      const { data: profile } = await supabase.from('users').select('role').eq('auth_id', session.user.id).maybeSingle()
+      if (profile?.role === 'super_admin') {
+        router.replace('/admin')
+        return
+      }
+      setSignedInEmail(session.user.email ?? '')
       // Check if business already exists
       const { data: biz } = await supabase
         .from('businesses')
@@ -187,7 +197,10 @@ export default function BusinessRegisterPage() {
         </div>
 
         {/* Step progress */}
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 28, gap: 0 }}>
+        <div className="ft-reg-steps" style={{ display: 'flex', alignItems: 'center', marginBottom: 28, gap: 0 }}>
+          {/* At very narrow widths (large text / zoom) three nowrap labels
+              don't fit: keep only the current step's label. */}
+          <style>{`@media(max-width:360px){.ft-reg-steps .ft-reg-label:not(.ft-reg-active){width:0;overflow:hidden}}`}</style>
           {STEPS.map((label, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
@@ -202,7 +215,7 @@ export default function BusinessRegisterPage() {
                 }}>
                   {i < step ? '✓' : i + 1}
                 </div>
-                <span style={{ fontSize: 10, fontWeight: 600, color: i === step ? '#f97316' : 'rgba(255,255,255,.3)', whiteSpace: 'nowrap' }}>{label}</span>
+                <span className={i === step ? 'ft-reg-label ft-reg-active' : 'ft-reg-label'} style={{ fontSize: 10, fontWeight: 600, color: i === step ? '#f97316' : 'rgba(255,255,255,.3)', whiteSpace: 'nowrap' }}>{label}</span>
               </div>
               {i < STEPS.length - 1 && (
                 <div style={{ flex: 1, height: 2, background: i < step ? '#10b981' : 'rgba(255,255,255,.08)', margin: '0 6px', marginBottom: 18 }} />
@@ -217,6 +230,13 @@ export default function BusinessRegisterPage() {
           {serverError && (
             <div style={{ background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.3)', borderRadius: 10, padding: '12px 16px', marginBottom: 20, color: '#fca5a5', fontSize: 13 }}>
               ⚠️ {serverError}
+            </div>
+          )}
+
+          {signedInEmail && (
+            <div style={{ background: 'rgba(255,255,255,.05)', border: '1px solid rgba(255,255,255,.1)', borderRadius: 10, padding: '10px 14px', fontSize: 13, color: 'rgba(255,255,255,.6)', marginBottom: 18, overflowWrap: 'anywhere' }}>
+              Signed in as <strong style={{ color: '#fff' }}>{signedInEmail}</strong>. This account has no business yet.{' '}
+              <a href="/logout" style={{ color: '#f97316', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>Not you? Sign out</a>
             </div>
           )}
 

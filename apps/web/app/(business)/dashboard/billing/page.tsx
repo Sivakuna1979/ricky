@@ -2,7 +2,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { FOODTAXI_MONTHLY_PRICE_GBP, FOODTAXI_TRIAL_DAYS } from '@/lib/subscriptionConfig'
-import { computeHasAccess, trialDaysRemaining } from '@/lib/subscriptionAccess'
+import { computeHasAccess, trialDaysRemaining, embeddedSubscription } from '@/lib/subscriptionAccess'
 import { StartSubscriptionButton, ManageSubscriptionButton } from '@/components/billing/SubscriptionActions'
 
 export const dynamic = 'force-dynamic'
@@ -44,7 +44,13 @@ export default async function BillingPage({ searchParams }: { searchParams: { ex
   } catch (_e) {}
   if (!business) redirect('/register/business')
 
-  const sub = (business.subscriptions as any)?.[0] ?? null
+  let sub: any = embeddedSubscription(business.subscriptions)
+  if (!sub) {
+    const { data } = await supabase.from('subscriptions')
+      .select('status, trial_ends_at, current_period_end, grandfathered, cancelled_at, stripe_subscription_id')
+      .eq('business_id', business.id).maybeSingle()
+    sub = data ?? null
+  }
   const status = sub?.status ?? null
   const hasAccess = computeHasAccess(sub)
   const isTrialing = status === 'trialing' && !sub?.grandfathered

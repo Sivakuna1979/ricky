@@ -37,7 +37,7 @@
 // ============================================================================
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
-import { computeHasAccess } from '@/lib/subscriptionAccess'
+import { computeHasAccess, embeddedSubscription } from '@/lib/subscriptionAccess'
 import { runStockAutomations } from '@/lib/automations/evaluators/stock'
 import { runHygieneAutomations } from '@/lib/automations/evaluators/hygiene'
 import { runVehicleAutomations } from '@/lib/automations/evaluators/vehicle'
@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
   const results: { business_id: string; ok: boolean; error?: string }[] = []
 
   for (const business of businesses ?? []) {
-    const sub = (business.subscriptions as any)?.[0] ?? null
+    const sub = embeddedSubscription(business.subscriptions)
     if (!computeHasAccess(sub)) continue // automation is included in the subscription — skip lapsed businesses
 
     try {
