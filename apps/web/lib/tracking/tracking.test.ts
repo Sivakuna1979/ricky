@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { londonNow, dowOfDate, addDays, hmToMinutes, minutesToHm } from '@/lib/tracking/londonTime'
 import { decideTracking, withinOperatingWindow, LIVE_MAX_AGE_MS, LAST_KNOWN_MAX_AGE_MS } from '@/lib/tracking/visibility'
-import { stopsFromSchedule, stopsFromSession, routeProgress, advanceByGps, applyEta } from '@/lib/tracking/stops'
+import { stopsFromSchedule, stopsFromSession, routeProgress, advanceByGps, applyEta, withScheduleClock } from '@/lib/tracking/stops'
 import { parseFix } from '@/lib/tracking/ingestFormat'
 import { trackingKeyFor, trackingKeyValid } from '@/lib/tracking/token'
 
@@ -257,5 +257,31 @@ describe('the van\'s private tracking address', () => {
     const key = trackingKeyFor('van-1', 'secret')!
     expect(key).not.toContain('secret')
     expect(key).not.toContain('van-1')
+  })
+})
+
+describe('withScheduleClock — timetable hint when no route is running', () => {
+  const day = [
+    { arrive: '16:30', depart: '16:45', status: 'upcoming' },
+    { arrive: '16:45', depart: '17:15', status: 'upcoming' },
+    { arrive: '17:30', depart: '18:55', status: 'upcoming' },
+    { arrive: '18:55', depart: '19:15', status: 'cancelled' },
+  ]
+  const at = (hm: string) => withScheduleClock(day, hmToMinutes(hm)!).map(s => s.sched)
+
+  it('before the first stop everything is later', () => {
+    expect(at('15:00')).toEqual(['later', 'later', 'later', undefined])
+  })
+  it('17:57 is the 17:30–18:55 stop, not the first one', () => {
+    expect(at('17:57')).toEqual(['passed', 'passed', 'now', undefined])
+  })
+  it('a stop that ends as the next begins hands over on the minute', () => {
+    expect(at('16:45')).toEqual(['passed', 'now', 'later', undefined])
+  })
+  it('in a gap between stops nothing is "now"', () => {
+    expect(at('17:20')).toEqual(['passed', 'passed', 'later', undefined])
+  })
+  it('never changes a status — the clock alone does not complete a stop', () => {
+    expect(withScheduleClock(day, hmToMinutes('23:00')!).map(s => s.status)).toEqual(['upcoming', 'upcoming', 'upcoming', 'cancelled'])
   })
 })

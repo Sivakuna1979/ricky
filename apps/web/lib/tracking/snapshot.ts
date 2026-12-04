@@ -5,7 +5,7 @@
 import { getSessionForDate } from '@/lib/routes/sessions'
 import { londonNow, dowOfDate, addDays, DAY_NAMES } from './londonTime'
 import { decideTracking, withinOperatingWindow } from './visibility'
-import { stopsFromSchedule, stopsFromSession, routeProgress, applyEta } from './stops'
+import { stopsFromSchedule, stopsFromSession, routeProgress, applyEta, withScheduleClock } from './stops'
 import { routeThrough, driveSeconds } from './routing'
 
 export async function buildTrackingSnapshot(admin: any, slug: string, opts: { date?: string | null; lite?: boolean; now?: Date } = {}) {
@@ -67,6 +67,9 @@ export async function buildTrackingSnapshot(admin: any, slug: string, opts: { da
     else if (tracking.state === 'live') toNext = await driveSeconds({ lat: tracking.lat, lng: tracking.lng }, { lat: next.lat, lng: next.lng! })
   }
   stops = applyEta(stops, { nowMinutes: london.minutes, driveSecondsToNext: toNext, driveSecondsCurrentToNext: currentToNext })
+
+  // No route running today: say where the timetable puts the van right now.
+  if (isToday && !sessionRunning) stops = withScheduleClock(stops, london.minutes)
 
   // Road line through the stops that are still happening.
   let route = undefined

@@ -18,6 +18,17 @@ const STATUS = {
   cancelled: { label: 'Cancelled', color: '#dc2626', glyph: '✕' },
 }
 
+// Timetable-only labels, used when no route is running. They say what the
+// timetable says, never that the van is (or was) actually there.
+const SCHED = {
+  passed: { label: 'Time passed', color: '#6b7280', glyph: '' },
+  now:    { label: 'Scheduled now', color: '#f59e0b', glyph: '' },
+}
+
+const stFor = (s) => s.status === 'upcoming' && s.sched === 'passed' ? SCHED.passed
+  : s.status === 'upcoming' && s.sched === 'now' ? SCHED.now
+  : STATUS[s.status] ?? STATUS.upcoming
+
 const OFF_TEXT = {
   outside_hours: 'Live tracking starts about 90 minutes before the first stop.',
   no_service_today: 'No service today.',
@@ -40,7 +51,7 @@ function clock(iso) {
 }
 
 function stopPinHtml(s) {
-  const st = STATUS[s.status] ?? STATUS.upcoming
+  const st = stFor(s)
   const big = s.status === 'current' || s.status === 'next'
   const size = big ? 34 : 28
   return `<div class="lrt-pin${s.status === 'current' ? ' lrt-pin-current' : ''}" style="width:${size}px;height:${size}px;background:${st.color};font-size:${big ? 15 : 13}px;${s.status === 'cancelled' ? 'opacity:.85;' : ''}">`
@@ -49,7 +60,7 @@ function stopPinHtml(s) {
 }
 
 function stopPopupHtml(s, etaNote) {
-  const st = STATUS[s.status] ?? STATUS.upcoming
+  const st = stFor(s)
   const eta = s.etaHm
     ? `<div class="lrt-pop-row"><b>Estimated arrival ${esc(s.etaHm)}</b><br><small>${s.etaBasis === 'driving' ? 'Driving-time estimate, no live traffic' : 'Scheduled time adjusted for the current delay'}</small></div>`
     : ''
@@ -192,7 +203,7 @@ export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', s
       const big = s.status === 'current' || s.status === 'next'
       const size = big ? 34 : 28
       const icon = L.divIcon({ className: '', html: stopPinHtml(s), iconSize: [size, size], iconAnchor: [size / 2, size / 2], popupAnchor: [0, -size / 2] })
-      const m = L.marker([s.lat, s.lng], { icon, zIndexOffset: big ? 500 : s.status === 'completed' || s.status === 'cancelled' ? 0 : 200, title: `Stop ${s.n}: ${s.name} — ${STATUS[s.status]?.label ?? ''}`, alt: `Stop ${s.n}: ${s.name}` })
+      const m = L.marker([s.lat, s.lng], { icon, zIndexOffset: big ? 500 : s.status === 'completed' || s.status === 'cancelled' ? 0 : 200, title: `Stop ${s.n}: ${s.name} — ${stFor(s).label}`, alt: `Stop ${s.n}: ${s.name}` })
         .bindPopup(stopPopupHtml(s, snap?.etaNote), { maxWidth: 260 })
       m.addTo(stopLayer.current)
       stopMarkers.current[s.key] = m
@@ -306,11 +317,18 @@ export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', s
   const title = live ? 'Van tracking — LIVE' : tracking.state === 'last_known' ? 'Last known position' : snap.isToday ? 'Not tracking right now' : 'Planned route'
   const titleColor = live ? '#4ade80' : tracking.state === 'last_known' ? '#fbbf24' : '#9ca3af'
   const noService = stops.length === 0
+  // No route running: fall back to the timetable (today by the clock, another day from the top).
+  const planned = !snap.routeRunning && !current && !next && !noService
+  const clocked = stops.some(s => s.sched)
+  const schedNow = planned ? stops.find(s => s.sched === 'now') : null
+  const schedNext = planned ? (clocked ? stops.find(s => s.sched === 'later') : stops.find(s => s.status !== 'cancelled')) : null
+  const anyPassed = stops.some(s => s.sched === 'passed')
   const activeStops = stops.filter(s => s.status !== 'cancelled')
   const positionN = progress.currentN ?? (progress.nextN != null ? progress.nextN : null)
   const pct = activeStops.length ? Math.round((progress.completed / activeStops.length) * 100) : 0
   const directionsTarget = live ? { lat: tracking.lat, lng: tracking.lng, label: 'Directions to the van' }
-    : (current ?? next)?.lat != null ? { lat: (current ?? next).lat, lng: (current ?? next).lng, label: `Directions to ${current ? 'the current' : 'the next'} stop` } : null
+    : (current ?? next)?.lat != null ? { lat: (current ?? next).lat, lng: (current ?? next).lng, label: `Directions to ${current ? 'the current' : 'the next'} stop` }
+    : (schedNow ?? schedNext)?.lat != null ? { lat: (schedNow ?? schedNext).lat, lng: (schedNow ?? schedNext).lng, label: `Directions to the ${schedNow ? 'scheduled' : 'next scheduled'} stop` } : null
 
   return (
     <div className="lrt">
@@ -333,7 +351,7 @@ export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', s
           <span className="lrt-title" style={{ color: titleColor }}>🚐 {title}</span>
           {reconnecting && <span className="lrt-recon">Reconnecting…</span>}
         </div>
-        {!hasPosition && !noService && <div className="lrt-note">{OFF_TEXT[tracking.reason] ?? OFF_TEXT.no_signal}</div>}
+        {!hasPosition && !noService && <div className="lrt-note">{planned && clocked && !schedNow && !schedNext ? "Today's scheduled stops have finished." : OFF_TEXT[tracking.reason] ?? OFF_TEXT.no_signal}</div>}
         {tracking.state === 'last_known' && <div className="lrt-note">The van stopped sending its position {ageText}. This is where it was last seen, not necessarily where it is now.</div>}
 
         {noService ? (
@@ -342,9 +360,14 @@ export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', s
           <>
             <div className="lrt-grid">
               {current && <div><span>Current stop</span><b>{current.n}. {current.name}{current.village ? `, ${current.village}` : ''}</b></div>}
-              {next && <div><span>{snap.routeRunning ? 'Next stop' : 'First stop'}</span><b>{next.n}. {next.name}{next.village ? `, ${next.village}` : ''}</b></div>}
-              {!next && !current && !snap.routeRunning && stops[0] && <div><span>First stop</span><b>1. {stops[0].name}{stops[0].village ? `, ${stops[0].village}` : ''}</b></div>}
-              {(next ?? (!snap.routeRunning ? stops[0] : null)) && <div><span>Scheduled arrival</span><b>{(next ?? stops[0]).arrive ?? '—'}</b></div>}
+              {next && <div><span>Next stop</span><b>{next.n}. {next.name}{next.village ? `, ${next.village}` : ''}</b></div>}
+              {next && <div><span>Scheduled arrival</span><b>{next.arrive ?? '—'}</b></div>}
+              {/* No route running: the timetable only, and labelled as such. */}
+              {planned && schedNow && <div><span>Scheduled now</span><b>{schedNow.n}. {schedNow.name}{schedNow.village ? `, ${schedNow.village}` : ''}</b></div>}
+              {planned && schedNow && <div><span>Scheduled there</span><b>{schedNow.arrive ?? '—'} – {schedNow.depart ?? '—'}</b></div>}
+              {planned && schedNext && <div><span>{anyPassed || schedNow ? 'Next scheduled stop' : 'First stop'}</span><b>{schedNext.n}. {schedNext.name}{schedNext.village ? `, ${schedNext.village}` : ''}</b></div>}
+              {planned && schedNext && <div><span>Scheduled arrival</span><b>{schedNext.arrive ?? '—'}</b></div>}
+              {planned && !schedNow && !schedNext && <div><span>Today's route</span><b>The last scheduled stop has finished</b></div>}
               {next && (
                 <div>
                   <span>Estimated arrival</span>
@@ -409,7 +432,7 @@ export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', s
           {listOpen && (
             <ol className="lrt-list">
               {stops.map(s => {
-                const st = STATUS[s.status] ?? STATUS.upcoming
+                const st = stFor(s)
                 return (
                   <li key={s.key} className={s.status === 'cancelled' ? 'lrt-cancelled' : ''}>
                     <button onClick={() => focusStop(s)} disabled={s.lat == null} aria-label={`Stop ${s.n}, ${s.name}, ${st.label}. Show on map`}>
