@@ -1,5 +1,31 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { computeHasAccess, trialDaysRemaining, type SubscriptionState } from '@/lib/subscriptionAccess'
+import { computeHasAccess, embeddedSubscription, trialDaysRemaining, type SubscriptionState } from '@/lib/subscriptionAccess'
+
+describe('embeddedSubscription', () => {
+  const row: SubscriptionState = { status: 'active', trial_ends_at: null, current_period_end: null, grandfathered: false }
+
+  it('reads a one-to-one embed returned as a single object (the shape that used to be read as "no subscription")', () => {
+    expect(embeddedSubscription(row)).toEqual(row)
+    expect(computeHasAccess(embeddedSubscription(row))).toBe(true)
+  })
+
+  it('reads a one-to-many embed returned as an array', () => {
+    expect(embeddedSubscription([row])).toEqual(row)
+  })
+
+  it('treats an empty array, null and a missing embed as no subscription', () => {
+    expect(embeddedSubscription([])).toBeNull()
+    expect(embeddedSubscription(null)).toBeNull()
+    expect(embeddedSubscription(undefined)).toBeNull()
+    expect(computeHasAccess(embeddedSubscription(undefined))).toBe(false)
+  })
+
+  it('keeps a grandfathered row grandfathered whichever shape it arrives in', () => {
+    const gf: SubscriptionState = { status: 'trialing', trial_ends_at: null, current_period_end: null, grandfathered: true }
+    expect(computeHasAccess(embeddedSubscription(gf))).toBe(true)
+    expect(computeHasAccess(embeddedSubscription([gf]))).toBe(true)
+  })
+})
 
 describe('computeHasAccess', () => {
   it('denies access when there is no subscription row at all', () => {

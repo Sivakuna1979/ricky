@@ -7,14 +7,8 @@
 // (components/routes/CurrentStopBanner.tsx) rather than inventing a second
 // notion of "current stop".
 import { getSessionForDate } from '@/lib/routes/sessions'
+import { LIVE_STALE_MS } from '@/lib/tracking/liveness'
 
-// A van only reporting tracking_status='live' from the driver's last GPS
-// ping could have a dead/closed phone and never explicitly go offline
-// (the /stop endpoint is the only other way tracking_status flips) — so a
-// stale ping must not keep showing LIVE_NOW forever. Matches the
-// homepage map's own staleness window (app/api/foodtaxi-businesses's
-// LIVE_STALE_MS) so the "live" claim means the same thing everywhere.
-const LIVE_STALE_MS = 5 * 60 * 1000
 
 function currentAndNextStop(session: any) {
   const stops = session?.stops ?? []
