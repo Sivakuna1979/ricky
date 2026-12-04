@@ -1,15 +1,16 @@
 // @ts-nocheck
 'use client'
 import { useEffect, useState } from 'react'
+import { FOODTAXI_PLAN_NAME, FOODTAXI_PLAN_FEATURES, FOODTAXI_MONTHLY_PRICE_GBP } from '@/lib/subscriptionConfig'
 
 const DEFAULT_PLANS = [
   {
     id: 'starter',
-    name: 'FoodTaxi Plan',
-    price: 29,
+    name: FOODTAXI_PLAN_NAME,
+    price: FOODTAXI_MONTHLY_PRICE_GBP.toFixed(2),
     period: 'month',
     description: 'Everything you need to run your food van on FoodTaxi',
-    features: ['1 Van', 'QR Menu', 'GPS Tracking', 'Online Orders', 'Customer Reviews', 'Email Support'],
+    features: FOODTAXI_PLAN_FEATURES,
     highlight: true,
   },
 ]
@@ -85,15 +86,13 @@ export default function AdminPlansPage() {
         <div style={{ marginBottom: 24 }}>
           <h2 style={{ fontSize: 18, fontWeight: 800, color: '#111', margin: '0 0 6px' }}>FoodTaxi Subscription Plans</h2>
           <p style={{ fontSize: 13, color: '#888', margin: 0 }}>
-            These plans are shown on your public pricing page and used for business owner subscriptions.
-            Connect to Stripe in Settings → Billing to process payments.
+The plan shown on your public homepage and charged to business owners.
           </p>
         </div>
 
         {/* Notice banner */}
         <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 12, padding: '14px 18px', marginBottom: 24, fontSize: 13, color: '#1e40af' }}>
-          💡 <b>How pricing works:</b> Business owners see these plans when they register. Payments are processed via Stripe. To connect Stripe, go to{' '}
-          <a href="/admin/settings" style={{ color: '#6366f1', fontWeight: 700 }}>Settings → Billing</a>.
+          💡 <b>How pricing works:</b> this is the plan customers see on the homepage and are charged for through Stripe. The price shown everywhere on the site comes from one setting, so it always matches what is charged. <b>Editing a plan on this page is a preview only</b> — it does not change the website or what customers pay. To change the real price, ask for it to be changed in the site settings and in Stripe together.
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 20, marginBottom: 32 }}>

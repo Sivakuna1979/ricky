@@ -5,6 +5,12 @@ export const FOODTAXI_PLAN_NAME = 'FoodTaxi Business'
 export const FOODTAXI_MONTHLY_PRICE_GBP = 19.99
 export const FOODTAXI_TRIAL_DAYS = 3
 
+// What the plan includes and how its price is written, wherever it is shown
+// (homepage, dashboard, admin). Shown prices must come from here: the homepage
+// once advertised a hand-typed £29/month while customers were charged £19.99.
+export const FOODTAXI_PLAN_FEATURES = ['Unlimited Vans', 'QR Menu', 'GPS Tracking', 'Online Orders', 'WhatsApp Ordering', 'POS & Kitchen Display']
+export const FOODTAXI_MONTHLY_PRICE_LABEL = `£${FOODTAXI_MONTHLY_PRICE_GBP.toFixed(2)}`
+
 // The actual Stripe Price object billed. Never hard-code a price id — this
 // must be created once in the Stripe Dashboard (or via the Stripe CLI) as a
 // recurring £19.99/month GBP price and its id set here.

@@ -7,6 +7,7 @@ import { Footer } from '@/components/layout/Footer'
 import { VanSearchBar } from '@/components/van/VanSearchBar'
 import { NearestNow } from '@/components/van/NearestNow'
 import { FeaturedVans } from '@/components/van/FeaturedVans'
+import { FOODTAXI_PLAN_NAME, FOODTAXI_PLAN_FEATURES, FOODTAXI_MONTHLY_PRICE_LABEL, FOODTAXI_TRIAL_DAYS } from '@/lib/subscriptionConfig'
 
 const VanMapPublic = dynamicImport(
   () => import('@/components/map/VanMapPublic').then(m => m.VanMapPublic),
@@ -48,7 +49,7 @@ const HOW = [
 ]
 
 const PRICING = [
-  { name: 'Starter', price: '£29', period: '/month', highlight: true, badge: '', glow: '#3b82f6', bg: '#07111f', features: ['1 Van', 'QR Menu', 'GPS Tracking', 'Online Orders', 'Customer Reviews', 'Email Support'] },
+  { name: FOODTAXI_PLAN_NAME, price: FOODTAXI_MONTHLY_PRICE_LABEL, period: '/month', highlight: true, badge: '', glow: '#3b82f6', bg: '#07111f', features: FOODTAXI_PLAN_FEATURES },
 ]
 
 const TESTIMONIALS = [
@@ -249,8 +250,8 @@ function SectionPricing() {
       <div style={{ maxWidth:1100, margin:'0 auto' }}>
         <div style={{ textAlign:'center', marginBottom:64 }}>
           <p style={{ fontSize:11, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.12em', color:'#a78bfa', marginBottom:10 }}>Simple pricing</p>
-          <h2 style={{ fontSize:'clamp(1.8rem,4vw,2.8rem)', fontWeight:800, color:'#e2e8f0', letterSpacing:'-0.025em', margin:'0 0 12px' }}>Plans for Every Business</h2>
-          <p style={{ fontSize:15, color:'rgba(255,255,255,0.38)', margin:0 }}>14-day free trial on all plans. No credit card required.</p>
+          <h2 style={{ fontSize:'clamp(1.8rem,4vw,2.8rem)', fontWeight:800, color:'#e2e8f0', letterSpacing:'-0.025em', margin:'0 0 12px' }}>One Plan, Everything Included</h2>
+          <p style={{ fontSize:15, color:'rgba(255,255,255,0.38)', margin:0 }}>{FOODTAXI_TRIAL_DAYS}-day free trial. No credit card required.</p>
         </div>
         <div className="ft-price-grid">
           {PRICING.map(plan => (
@@ -387,7 +388,7 @@ function SectionCTA() {
       <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse at 50% 50%,rgba(249,115,22,.16) 0%,transparent 60%)', pointerEvents:'none' }} />
       <div style={{ position:'absolute', inset:0, backgroundImage:'linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px)', backgroundSize:'52px 52px', pointerEvents:'none' }} />
       <div style={{ position:'relative', maxWidth:720, margin:'0 auto', textAlign:'center' }}>
-        <div style={{ display:'inline-flex', alignItems:'center', gap:8, borderRadius:9999, padding:'7px 18px', fontSize:13, fontWeight:600, marginBottom:32, background:'rgba(249,115,22,.1)', border:'1px solid rgba(249,115,22,.28)', color:'#fb923c' }}>🚀 14-day free trial — no credit card required</div>
+        <div style={{ display:'inline-flex', alignItems:'center', gap:8, borderRadius:9999, padding:'7px 18px', fontSize:13, fontWeight:600, marginBottom:32, background:'rgba(249,115,22,.1)', border:'1px solid rgba(249,115,22,.28)', color:'#fb923c' }}>🚀 {FOODTAXI_TRIAL_DAYS}-day free trial — no credit card required</div>
         <h2 style={{ fontSize:'clamp(2rem,6vw,3.5rem)', fontWeight:900, color:'#fff', margin:'0 0 20px', lineHeight:1.08, letterSpacing:'-0.03em' }}>Ready to Grow Your<br />Mobile Food Business?</h2>
         <p style={{ fontSize:'1.1rem', color:'rgba(255,255,255,.5)', lineHeight:1.75, maxWidth:540, margin:'0 auto 48px' }}>Join 1,200+ mobile food businesses already using FoodTaxi to get more customers, streamline orders, and manage their entire operation.</p>
         <div style={{ display:'flex', flexWrap:'wrap', gap:16, justifyContent:'center' }}>

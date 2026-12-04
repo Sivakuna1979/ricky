@@ -2,12 +2,12 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { NewOrderWatcher } from '@/components/orders/NewOrderWatcher'
-import { FOODTAXI_MONTHLY_PRICE_GBP } from '@/lib/subscriptionConfig'
+import { FOODTAXI_MONTHLY_PRICE_GBP, FOODTAXI_PLAN_FEATURES } from '@/lib/subscriptionConfig'
 import { computeHasAccess, embeddedSubscription, getSubscriptionState, trialDaysRemaining } from '@/lib/subscriptionAccess'
 import { getFreshVanIds } from '@/lib/tracking/liveness'
 import { OperationsSummary } from '@/components/operations/OperationsSummary'
 
-const PLAN_FEATURES = ['Unlimited Vans', 'QR Menu', 'GPS Tracking', 'Online Orders', 'WhatsApp Ordering', 'POS & Kitchen Display']
+const PLAN_FEATURES = FOODTAXI_PLAN_FEATURES
 
 export default async function BusinessDashboardPage() {
   const supabase = await createClient()
