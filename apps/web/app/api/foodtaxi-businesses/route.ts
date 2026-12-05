@@ -67,7 +67,8 @@ export async function GET(_req: NextRequest) {
       for (const b of list) {
         const cl = b.primaryVanId ? byVan[b.primaryVanId] : null
         if (!cl?.length) continue
-        if (closureOn(cl, today)) { b.closedNote = 'Closed today'; b.isLive = false }
+        // Live on the owner's phone beats a closure (e.g. at a market instead).
+        if (closureOn(cl, today)) { if (!b.isLive) b.closedNote = 'Closed today' }
         else if (closureOn(cl, addDays(today, 1))) b.closedNote = 'Closed tomorrow'
       }
     } catch {}

@@ -4,7 +4,7 @@
 // not meant to show.
 import { getSessionForDate } from '@/lib/routes/sessions'
 import { londonNow, dowOfDate, addDays, DAY_NAMES } from './londonTime'
-import { decideTracking, withinOperatingWindow } from './visibility'
+import { decideTracking, withinOperatingWindow, ownerIsLive } from './visibility'
 import { stopsFromSchedule, stopsFromSession, routeProgress, applyEta, withScheduleClock } from './stops'
 import { routeThrough, driveSeconds } from './routing'
 import { closureOn, publicClosure } from '@/lib/closures/closures'
@@ -51,7 +51,14 @@ export async function buildTrackingSnapshot(admin: any, slug: string, opts: { da
 
   // Position — today only, and only inside working hours.
   let tracking: any = { state: 'off', reason: 'future_date' }
-  if (closure) tracking = { state: 'off', reason: 'closed' }
+  // GO LIVE on the owner's phone: the van shows where the phone is, even
+  // outside the timetable or on a closed day (e.g. trading at a market).
+  const { data: newestFix } = isToday
+    ? await admin.from('live_locations').select('latitude, longitude, heading, speed, accuracy, recorded_at, driver_id')
+        .eq('van_id', van.id).order('recorded_at', { ascending: false }).limit(1).maybeSingle()
+    : { data: null }
+  if (isToday && ownerIsLive(van, newestFix)) tracking = decideTracking({ latest: newestFix, now: nowDate.getTime(), window: { open: true }, paused })
+  else if (closure) tracking = { state: 'off', reason: 'closed' }
   else if (isToday) {
     const window = withinOperatingWindow({
       visibility: (van.tracking_visibility ?? 'scheduled'),
@@ -60,13 +67,7 @@ export async function buildTrackingSnapshot(admin: any, slug: string, opts: { da
       hasAnySchedule: schedule.length > 0,
       routeStartedToday: sessionRunning,
     })
-    let latest = null
-    if (window.open) {
-      const { data } = await admin.from('live_locations')
-        .select('latitude, longitude, heading, speed, accuracy, recorded_at')
-        .eq('van_id', van.id).order('recorded_at', { ascending: false }).limit(1).maybeSingle()
-      latest = data ?? null
-    }
+    const latest = window.open ? (newestFix ?? null) : null
     tracking = decideTracking({ latest, now: nowDate.getTime(), window, paused })
   }
 
