@@ -169,7 +169,9 @@ Owner's spec: "FOODTAXI — MANUAL CLOSURE MANAGEMENT & ORDER AT EACH STOP". Bui
 
 **Tests (2026-12-05, 00:10).** 37 new unit tests (218 in total, all pass). Browser tests against a stand-in database, all passing on the final build: closures + stop ordering, the owner's 16 scenarios, 75 checks (`closure-test.js`); phone menu, 23 checks; live GPS tracking regression, 62 checks; Driver screen, 22 checks; no script errors on 28 pages; clean production build. One real bug found and fixed by the tests: after an order was refused for a just-closed day, the day picker at checkout did not show that day as CLOSED until the next refresh. **Not tested: a real phone, and the live database** (the closures table exists there but no closure has been made on it yet).
 
-**Owner approved publishing (2026-12-04, 23:36) and ran `20240067_van_closures.sql` on live (23:38, "Success. No rows returned").** Pushed to `main` 2026-12-05 00:25 (merged with the other session's "Customer walkthrough fixes", dd4000c: one overlapping file, `VanProfileClient.tsx`, resolved by hand keeping both — their past-time slot filter now lives in the shared `genSlots`, and a stop that can still take orders with no timed slot left offers "as soon as the van arrives". The automatic merge of `app/api/orders/guest/route.ts` left a reference to a variable my change had removed (`todayIso`), which would have failed every timed order; fixed and covered by the browser test, which was rerun in full on the merged build). **Still to do: confirm on the live site once Vercel's daily limit lifts** (the push is waiting; Vercel does not retry by itself, so a further push or a redeploy is needed then).
+**Owner approved publishing (2026-12-04, 23:36) and ran `20240067_van_closures.sql` on live (23:38, "Success. No rows returned").** Pushed to `main` 2026-12-05 00:25 (merged with the other session's "Customer walkthrough fixes", dd4000c: one overlapping file, `VanProfileClient.tsx`, resolved by hand keeping both — their past-time slot filter now lives in the shared `genSlots`, and a stop that can still take orders with no timed slot left offers "as soon as the van arrives". The automatic merge of `app/api/orders/guest/route.ts` left a reference to a variable my change had removed (`todayIso`), which would have failed every timed order; fixed and covered by the browser test, which was rerun in full on the merged build). **LIVE 2026-12-05 00:35 UTC** (production deployment `dpl_4SLRduhoTy5ArszLBx4QF5qbH2hP`, built from the production branch at d2eb3a6 = main 8a94d3f). Vercel had not lifted the limit as a block: it frees one slot at a time as yesterday's builds turn 24 hours old, and the session-branch previews were taking each freed slot seconds before the production push arrived. Started the production build directly through Vercel once a slot was free. Checked on www.thefoodtaxi.com: `/driver.webmanifest` served; `/api/track/…` returns `closure`, `closures` and a per-stop `order` state; the van page shows Saturday's 10 stops each with an Order button; `/api/closures` refuses an anonymous caller (401). Session-branch previews are now switched off in `vercel.json` so they can no longer take a slot.
+  - **Seen on live and reported to the owner:** the van's "Who can see the van" setting is `hidden` ("Never"), so customers are told "Live position is switched off for this van". Not changed by me.
+  - Not yet proven on live: a real closure, a real stop order, a till sale, real GPS.
 
 ## Phone menu, and pages redrawing after load (2026-12-04, late — built, not yet published)
 
@@ -220,3 +222,20 @@ Re-checked every customer-side finding against the latest main and the live site
 - Checkout pre-fills a signed-in customer's name. Removed the unsupported "5-7 minutes" and "200+ events catered" claims; "pay securely" → "pay at the van".
 - **Open (owner decision)**: the WhatsApp order button logs an order on the dashboard even if the customer never sends the message.
 - **Open (data)**: demo van is named "Demo Chippy Van" on one screen and "Demo Fish & Chips Van" on another (vans.name vs businesses.name).
+
+## 2026-12-05 — demo videos (marketing/demo-video)
+- Short video (9:16, 77 s) and long walkthrough (16:9, 2 min 38 s) built from a test copy of the site with
+  Howe and Co's real menu and stops. Voice: ElevenLabs "Liam" on the owner's account. Script, fact sheet and
+  media ledger are in `marketing/demo-video/`. The video files themselves are not in the repo.
+- Noticed while filming — not fixed, to look at:
+  - A fixed-address business (no stops) can take orders, but the page still says "Cash at van",
+    "No stops are scheduled", "Not tracking right now". Needs takeaway wording before selling to restaurants.
+  - The address lookup did not find "Lyon's Close, Slinfold, West Sussex" or "Queen Elizabeth Road, Rudgwick,
+    West Sussex" as typed, but found both without the county / apostrophe. Worth checking when stops are pinned.
+  - Driver screen showed "GPS problem:" with no message after a position change in the test browser.
+  - Analytics "sales by day of week" put a Friday sale under Wednesday in the test copy (may be the test clock).
+  - Date and time boxes follow the phone's language, so a phone set to US English shows mm/dd/yyyy.
+- 5 Dec, later: the owner confirmed the plan is **one van per account**. "Unlimited Vans" removed from
+  `lib/subscriptionConfig.ts` (homepage, dashboard and admin plan lists). The vans API already limits an account
+  to its plan's `max_vans` (1 when no plan row says otherwise). The homepage still says "No setup fees" while
+  done-for-you set-up is now offered "for a small fee" — wording for the owner to decide.

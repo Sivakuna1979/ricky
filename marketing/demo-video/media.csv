@@ -1,0 +1,8 @@
+file,source,author,licence,attribution,used_in
+screen recordings,"automated capture of a test copy of thefoodtaxi.com",FoodTaxi,owner's own product,none needed,all scenes
+menu items and prices,"public page www.thefoodtaxi.com/van/howe-and-co-fish-and-chips (2026-12-05)",Howe and Co Fish and Chips,owner's own business,none needed,scenes 2-6
+stop names and times,"public page, Saturday round (2026-12-05)",Howe and Co Fish and Chips,owner's own business,none needed,scenes 2-5
+voice-over,"ElevenLabs (owner's account), model eleven_v3, premade voice Liam, excited delivery",AI-generated,ElevenLabs licence on the owner's plan,optional: 'Voice-over is AI-generated',all scenes
+font,Inter,Rasmus Andersson,SIL Open Font Licence,none needed,titles and captions
+music,"generated for this video by script (drums, bass, chords)",FoodTaxi,owner's own,none needed,all scenes
+map in the tracking scenes,"OpenStreetMap tiles; routes from the OSRM demo server",OpenStreetMap contributors,ODbL,"© OpenStreetMap contributors (visible on the map itself)",tracking scenes
