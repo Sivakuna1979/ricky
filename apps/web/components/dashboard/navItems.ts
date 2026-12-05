@@ -13,6 +13,7 @@ export const NAV_ITEMS: NavItem[] = [
   { icon: '📱', label: 'Driver screen', href: '/dashboard/driver', group: 'Every day' },
   { icon: '🗓️', label: 'Schedule',   href: '/dashboard/schedule',  group: 'Every day' },
   { icon: '🔴', label: 'Closures',   href: '/dashboard/closures',  group: 'Every day' },
+  { icon: '↗️', label: 'Share',      href: '/dashboard/share',     group: 'Every day' },
   { icon: '📋', label: 'Menu',       href: '/dashboard/menu',      group: 'Every day' },
   { icon: '🚐', label: 'My Vans',    href: '/dashboard/vans',      group: 'Every day' },
 

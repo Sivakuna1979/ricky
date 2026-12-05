@@ -244,3 +244,8 @@ Re-checked every customer-side finding against the latest main and the live site
 - Each closure now has its own public page, `/closed/<closure id>`: the van's logo, the notice, and a button to the van page. Its link preview (Facebook/WhatsApp/iMessage) is a picture made for the notice: logo, CLOSED, date, start of the message (`/api/closure-image/<id>`, next/og, 1200×630; emoji stripped because the picture font can't draw them).
 - "↗ Share this notice" on the van page's closure notice, and "↗ Share notice" next to each closure in Dashboard → Closures (phone share sheet, or copies the link).
 - `publicClosure()` now includes the closure `id` (needed for the link; harmless — no private fields added).
+
+## Share links with their own pictures (Dashboard → Share)
+- `/s/<kind>/<id>` pages + `/api/share-image/<kind>/<id>` 1200×630 previews for: deal, dish, stop, today (`/s/today/<slug>?d=<date>`), menu. Closures keep `/closed/<id>`.
+- `lib/share/load.ts` builds each card (public fields only, admin client server-side).
+- Dashboard → Share (`/dashboard/share`) lists every link with View / Copy / Share buttons.
