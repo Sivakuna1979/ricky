@@ -28,29 +28,59 @@ through the owner's own ElevenLabs account. Captions follow the exact spoken wor
 | 10 | 0:49 | Flashes of menu editor, schedule, WhatsApp, events, sales figures; then the whole menu scrolling | And there's plenty more. Menus, schedules, WhatsApp ordering, events, and sales figures. It's all in there. |
 | 11 | 0:57 | End card: Try it FREE for 14 days · no card · £19.99 a month · thefoodtaxi.com | Try FoodTaxi free for fourteen days. No card needed. Then it's just nineteen ninety-nine a month. Sign up today, at the food taxi dot com. |
 
-## Cut B — walkthrough, 16:9 wide, about 3½ minutes
+## Cut B — walkthrough, 16:9 wide, 2 min 38 s (first version, 5 Dec)
 
-| # | Chapter | What is shown | Voice-over (summary — full wording is written once Cut A is approved) |
-|---|---------|---------------|-----------------------------------------------------------------------|
-| 1 | Welcome (0:00) | Title, then the finished van page | What FoodTaxi is and who it is for. |
-| 2 | Sign up (0:15) | Register → business details | Sign-up takes a few minutes; 14 days free, no card. |
-| 3 | Your menu (0:35) | Menu editor: add an item, price, category | Add items and prices; change them any time. |
-| 4 | Your round (1:00) | Weekly schedule: days, stops, times | Enter each stop once; it repeats every week. |
-| 5 | Your page (1:25) | Public van page, share link | One link to share on Facebook, WhatsApp and your van. |
-| 6 | Customers order (1:45) | Order at a stop → checkout → confirmation | The customer journey, start to finish. |
-| 7 | Your orders (2:15) | Orders screen; marking an order ready | Stop, date, time and items for every order. |
-| 8 | A day off (2:35) | Closures & Holidays; the page showing CLOSED | Close a day or a holiday; the weekly round is untouched. |
-| 9 | On your phone (2:55) | Dashboard menu and "More" | Everything works from the phone in the van. |
-| 10 | Price (3:10) | End card | 14 days free, then £19.99 a month. |
+Same voice (ElevenLabs "Liam") and music style as the short video. Left side: chapter label, headline and
+bullet points that appear as they are spoken; right side: the phone. Eleven chapters plus intro and end card.
+
+| # | Chapter | Voice-over |
+|---|---------|-----------|
+| 1 | intro | Welcome to FoodTaxi! |
+| 2 | intro | In the next three minutes, you'll see how to get your food van, or your takeaway, taking orders online. Let's go! |
+| 3 | signup | Step one. Go to thefoodtaxi.com and tap Start Free Trial. |
+| 4 | signup | Add your name, your business, and a few details. That's it! 14 days free, and no card needed. |
+| 5 | menu | Step two. Your menu. Tap Add Item, type the name and the price, and pick a category. |
+| 6 | menu | Change a price, or switch an item off, whenever you like. You can even set up deals, like 3 sauces for £1. |
+| 7 | round | Step three. Your round. Add each stop once, with the day and the times. |
+| 8 | round | FoodTaxi repeats it every week, so your customers always know where you'll be. |
+| 9 | page | Now you've got your own page. One link, with your menu and today's stops. |
+| 10 | page | Share it on Facebook and WhatsApp, or put it on the side of the van. |
+| 11 | track | Here's the clever part. Live tracking! |
+| 12 | track | Tap Go Live when you set off, and customers watch your van on the map, with the time you'll arrive. |
+| 13 | order | Ordering is easy. Customers tap Order beside their stop, and pick their food. |
+| 14 | order | They add a name and a phone number, and place the order. No app, no account, and they pay you at the van. |
+| 15 | order | They can even tap, I'm on my way, so you know they're coming. |
+| 16 | orders | The order lands on your phone straight away, with the stop, the time, and exactly what to cook. |
+| 17 | orders | On a busy night, the kitchen screen adds everything up. Tap Order Ready when it's done. |
+| 18 | till | Walk-up customers? Use the built-in till. Tap the items, take the money, and complete the sale. |
+| 19 | till | Online orders and till sales all end up in one place. |
+| 20 | close | Need a day off? Open Closures, pick the date, and publish. |
+| 21 | close | Your page shows Closed straight away, and ordering switches off for that day. Your weekly round stays exactly as it was. |
+| 22 | hygiene | And this part is free! Food hygiene management. |
+| 23 | hygiene | Log fridge and freezer temperatures in seconds. Tick off your opening and closing checks. |
+| 24 | hygiene | And when the inspector calls, your records are ready to show. |
+| 25 | more | Got more than one van? Add them all, on the same account. |
+| 26 | more | And there's more inside. Sales figures, WhatsApp ordering, and events. All from the phone in your pocket. |
+| 27 | end | So here's the deal. Try FoodTaxi free for 14 days. No card needed. |
+| 28 | end | After that, it's just £19.99 a month. No setup fees, and you can cancel anytime. |
+| 29 | end | Sign up today at thefoodtaxi.com |
 
 ## Left out of the narration until proven on the live site
-- **Live van tracking** — only tested with simulated positions. It appears in the menu on screen but is not
-  talked about. One real round with the Driver screen and it goes in as its own scene.
+- (Live van tracking was added on 5 Dec at the owner's request — see below.)
 - **Stock, finance, team, fleet, suppliers, automations, AI assistant** — visible in the menu sweep, not named,
   because their database tables have not been created on the live site yet.
 - **Card payments at checkout** — the site takes "cash at the van" orders.
 
+## Version 2 of the short video (5 Dec, after the owner's notes)
+- Added a **live tracking** scene straight after "your own page": "And they can watch your van on the map, live,
+  with the time you'll arrive. Just tap Go Live when you set off." Filmed on the real OpenStreetMap map of the
+  Friday round, with the van's GPS simulated along the real road to Lyon's Close. 77 seconds in total.
+- Music rebuilt to be more powerful (fuller drums, bass and chords, build-ups into the key moments).
+- Price card now reads "Online ordering & live tracking".
+
 ## Shown on the strength of tests on a copy of the site (owner to try once for real before the video is public)
+- **Live tracking** — the film uses simulated GPS. A real phone on a real round has not been tried yet, and the
+  owner's own van is currently set to "Who can see the van: Never".
 - A stop order end to end, a closure, the till completing a sale, the kitchen screen, hygiene records.
 
 ## Music

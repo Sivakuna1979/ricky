@@ -222,3 +222,16 @@ Re-checked every customer-side finding against the latest main and the live site
 - Checkout pre-fills a signed-in customer's name. Removed the unsupported "5-7 minutes" and "200+ events catered" claims; "pay securely" → "pay at the van".
 - **Open (owner decision)**: the WhatsApp order button logs an order on the dashboard even if the customer never sends the message.
 - **Open (data)**: demo van is named "Demo Chippy Van" on one screen and "Demo Fish & Chips Van" on another (vans.name vs businesses.name).
+
+## 2026-12-05 — demo videos (marketing/demo-video)
+- Short video (9:16, 77 s) and long walkthrough (16:9, 2 min 38 s) built from a test copy of the site with
+  Howe and Co's real menu and stops. Voice: ElevenLabs "Liam" on the owner's account. Script, fact sheet and
+  media ledger are in `marketing/demo-video/`. The video files themselves are not in the repo.
+- Noticed while filming — not fixed, to look at:
+  - A fixed-address business (no stops) can take orders, but the page still says "Cash at van",
+    "No stops are scheduled", "Not tracking right now". Needs takeaway wording before selling to restaurants.
+  - The address lookup did not find "Lyon's Close, Slinfold, West Sussex" or "Queen Elizabeth Road, Rudgwick,
+    West Sussex" as typed, but found both without the county / apostrophe. Worth checking when stops are pinned.
+  - Driver screen showed "GPS problem:" with no message after a position change in the test browser.
+  - Analytics "sales by day of week" put a Friday sale under Wednesday in the test copy (may be the test clock).
+  - Date and time boxes follow the phone's language, so a phone set to US English shows mm/dd/yyyy.
