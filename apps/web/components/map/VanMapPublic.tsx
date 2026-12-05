@@ -221,18 +221,24 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
   }, [])
 
   /* ── Fetch FoodTaxi vans ─────────────────────────────────────── */
-  // From the public business list (a live van's real GPS position when it
-  // has pinged recently, otherwise the registered postcode). The richer
+  // From the public business list. Only vans that are LIVE get a pin — at
+  // the owner's phone/GPS position. A van that isn't live has no pin (its
+  // registered postcode is often the owner's home). The richer
   // /api/map-data is super-admin-only, so it returned nothing to visitors.
   const fetchFoodTaxi = useCallback(async (_lat?: number, _lng?: number) => {
     try {
       const list = await fetch('/api/foodtaxi-businesses').then(r => r.json())
       const vans: FoodTaxiVan[] = (Array.isArray(list) ? list : [])
-        .filter((b: any) => b.lat != null && b.lng != null)
-        .map((b: any) => ({ id: b.slug, name: b.name, lat: b.lat, lng: b.lng, van_type: b.business_type, slug: b.slug, isLive: !!b.isLive, closedNote: b.closedNote ?? null }))
-      setFoodTaxiVans(vans)
+        .filter((b: any) => b.isLive && b.lat != null && b.lng != null)
+        .map((b: any) => ({ id: b.slug, name: b.name, lat: b.lat, lng: b.lng, van_type: b.business_type, slug: b.slug, isLive: true, hasLogo: !!b.logo, closedNote: b.closedNote ?? null }))
+      // Only redraw when something moved (keeps an open popup open).
+      setFoodTaxiVans(prev => JSON.stringify(prev) === JSON.stringify(vans) ? prev : vans)
     } catch {}
   }, [])
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === 'visible') fetchFoodTaxi() }, 20000)
+    return () => clearInterval(t)
+  }, [fetchFoodTaxi])
 
   /* ── Load FoodTaxi registered businesses once ───────────────── */
   useEffect(() => {
@@ -330,7 +336,11 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
       if (!v.lat||!v.lng) return
       if (typeFilters.size>0 && !typeFilters.has(v.van_type)) return
       const color = v.isLive?COLOR_LIVE:COLOR_FT
-      const icon  = L.divIcon({ className:'', html:pinHtml('🚐',color,40,v.isLive?'ft-pin-live':''), iconSize:[40,40], iconAnchor:[20,40], popupAnchor:[0,-40] })
+      const logoPin = (v as any).hasLogo
+        ? `<div class="ft-pin ft-pin-live" style="background:${color};width:48px;height:48px;padding:3px;box-sizing:border-box"><img src="/api/van-logo/${encodeURIComponent(v.slug)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;transform:rotate(45deg);background:#fff"/></div>`
+        : null
+      const size = logoPin ? 48 : 40
+      const icon  = L.divIcon({ className:'', html: logoPin ?? pinHtml('🚐',color,40,v.isLive?'ft-pin-live':''), iconSize:[size,size], iconAnchor:[size/2,size], popupAnchor:[0,-size] })
       const dist  = userPos?haversine(userPos.lat,userPos.lng,v.lat,v.lng):null
       const eta   = dist?Math.round((dist/30)*60):null
       const mapsUrl=`https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}&travelmode=driving`
@@ -419,7 +429,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
 
       {/* ── Key — under the map, so it never covers it on a phone ── */}
       <div style={{ display:'flex', flexWrap:'wrap', gap:'6px 16px', marginTop:10, fontSize:12, color:'rgba(255,255,255,0.6)' }}>
-        {[[COLOR_LIVE,'Live FoodTaxi van'],[COLOR_FT,'On FoodTaxi — order online'],[COLOR_GOOGLE,'Listed on Google'],[COLOR_YOU,'You are here']].map(([c,l])=>(
+        {[[COLOR_LIVE,'FoodTaxi van — live now'],[COLOR_GOOGLE,'Listed on Google'],[COLOR_YOU,'You are here']].map(([c,l])=>(
           <span key={l} style={{ display:'inline-flex', alignItems:'center', gap:6, whiteSpace:'nowrap' }}>
             <span style={{ width:10, height:10, borderRadius:'50%', background:c, display:'inline-block', boxShadow:'0 0 0 2px rgba(255,255,255,0.15)' }}/>{l}
           </span>

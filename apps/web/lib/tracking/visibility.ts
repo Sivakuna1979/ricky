@@ -72,3 +72,14 @@ export function decideTracking(opts: {
     ageSeconds: Math.max(0, Math.round(age / 1000)),
   }
 }
+
+/**
+ * The owner pressed GO LIVE on their phone (and hasn't pressed STOP): show the
+ * van where the phone is, whatever the timetable or a closure says. Only
+ * positions sent from a signed-in phone count (they carry driver_id); a fitted
+ * tracker box (no driver) still follows the timetable, so where the van is
+ * parked overnight is never published. "Never show" (hidden) always wins.
+ */
+export function ownerIsLive(van: { tracking_status?: string | null; tracking_visibility?: string | null } | null, latest: { driver_id?: string | null } | null): boolean {
+  return !!van && van.tracking_status === 'live' && (van.tracking_visibility ?? 'scheduled') !== 'hidden' && !!latest?.driver_id
+}

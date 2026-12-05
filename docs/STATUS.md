@@ -268,3 +268,9 @@ Re-checked every customer-side finding against the latest main and the live site
 - NEEDS migration `20240068_stop_alerts.sql` run in Supabase. Until then the bell says "being switched on".
 - VAPID keys added to Vercel 2026-12-05 (push was not working before: /api/push/vapid-public-key returned 503).
 - iPhone: web push only works once FoodTaxi is added to the Home Screen; the sheet explains this.
+
+## GO LIVE = show the van where the phone is (2026-12-05)
+- Owner asked: logo should follow the phone after GO LIVE, and disappear after STOP (it was sitting on the home postcode).
+- `ownerIsLive()` (lib/tracking/visibility.ts): tracking_status 'live' + newest fix sent from a signed-in phone (driver_id set) → shown regardless of timetable hours or a closure. Tracker boxes (no driver_id) still follow the timetable. "Never show" still wins.
+- Used by publicVanPosition (maps) and the tracking snapshot (van page).
+- Home map (VanMapPublic): only live vans get a pin (with the van's logo); no pin at the registered postcode. Refreshes every 20 s. Listing cards still use the postcode for distance.
