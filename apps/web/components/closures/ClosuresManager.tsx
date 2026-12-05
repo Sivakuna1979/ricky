@@ -22,6 +22,14 @@ const EMPTY = { start_date: '', end_date: '', reason: 'holiday', reason_text: ''
 
 export function ClosuresManager({ vans }: { vans: { id: string; name: string }[] }) {
   const [vanId, setVanId] = useState(vans[0]?.id ?? '')
+  // Each closure has its own public page (/closed/<id>) whose link preview
+  // shows the logo and the notice — that's the link to post on Facebook.
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const shareNotice = async (c: any) => {
+    const url = `${window.location.origin}/closed/${c.id}`
+    if (navigator.share) { navigator.share({ title: 'Closure notice', url }).catch(() => {}); return }
+    try { await navigator.clipboard.writeText(url); setCopiedId(c.id); setTimeout(() => setCopiedId(null), 2500) } catch {}
+  }
   const [state, setState] = useState<any>(null)        // { ready, today, reasons, closures }
   const [form, setForm] = useState<any>(EMPTY)
   const [editing, setEditing] = useState<string | null>(null)
@@ -217,6 +225,7 @@ export function ClosuresManager({ vans }: { vans: { id: string; name: string }[]
                   {c.announcement && <div style={{ fontSize: 12, color: '#374151', marginTop: 4, fontStyle: 'italic', overflowWrap: 'anywhere' }}>"{c.announcement}"</div>}
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button onClick={() => shareNotice(c)} style={btn('#fef2f2', '#991b1b')}>{copiedId === c.id ? '✓ Link copied' : '↗ Share notice'}</button>
                   <button onClick={() => startEdit(c)} style={btn()}>Edit</button>
                   <button onClick={() => remove(c)} style={btn('#dcfce7', '#166534')}>Reopen{c.start_date !== c.end_date ? ' all' : ''}</button>
                 </div>
