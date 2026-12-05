@@ -2,6 +2,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -238,6 +239,7 @@ export default function SchedulePage() {
           </div>
           <div className="main">
             <h1 style={{ fontSize:22, fontWeight:800, margin:'0 0 4px', color:'#111' }}>Weekly Schedule</h1>
+            <a href="/dashboard/closures" style={{ display:'inline-block', margin:'6px 0 10px', padding:'8px 12px', borderRadius:10, background:'#fef2f2', border:'1px solid #fecaca', color:'#991b1b', fontSize:13, fontWeight:700, textDecoration:'none' }}>🔴 Not going out one day, or on holiday? Set a closure — it does not change this schedule →</a>
             <p style={{ color:'#888', fontSize:13, margin:'0 0 20px' }}>Set your regular weekly stops — customers see this on your menu page</p>
 
             {loading ? <div style={{ color:'#888' }}>Loading…</div> : !vans.length ? (
@@ -537,13 +539,7 @@ grant select, insert, update, delete on van_schedule to authenticated;`}</pre>
             )}
           </div>
         </div>
-        <nav className="bottom">
-          {NAV.map(n => (
-            <a key={n.href} href={n.href} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:2, textDecoration:'none', color: n.active ? '#f97316' : '#9ca3af', fontSize:10, fontWeight:600, minWidth:56, flexShrink:0, padding:'2px 4px', scrollSnapAlign:'start' }}>
-              <span style={{ fontSize:20 }}>{n.icon}</span>{n.label}
-            </a>
-          ))}
-        </nav>
+        <MobileNav activeHref="/dashboard/schedule" />
       </div>
     </>
   )

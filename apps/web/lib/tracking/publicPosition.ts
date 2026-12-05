@@ -4,11 +4,15 @@
 import { getSessionForDate } from '@/lib/routes/sessions'
 import { londonNow } from './londonTime'
 import { decideTracking, withinOperatingWindow } from './visibility'
+import { closureOn } from '@/lib/closures/closures'
+import { loadClosures } from '@/lib/closures/store'
 
 export async function publicVanPosition(admin: any, vanId: string, now: Date = new Date()) {
   const { data: van } = await admin.from('vans').select('*').eq('id', vanId).maybeSingle()
   if (!van) return null
   const london = londonNow(now)
+  // Closed today: the van is not operating, so its position is not published.
+  if (closureOn(await loadClosures(admin, vanId), london.date)) return { state: 'off', reason: 'closed' }
   const { data: schedule } = await admin.from('van_schedule').select('day_of_week, arrival_time, departure_time').eq('van_id', vanId)
   const dayRows = (schedule ?? []).filter((s: any) => s.day_of_week === london.dow)
   const session = await getSessionForDate(admin, vanId, london.date).catch(() => null)

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { FOODTAXI_MONTHLY_PRICE_GBP, FOODTAXI_TRIAL_DAYS } from '@/lib/subscriptionConfig'
 import { computeHasAccess, trialDaysRemaining, embeddedSubscription, isSignupTrial, signupTrialExpired } from '@/lib/subscriptionAccess'
 import { StartSubscriptionButton, ManageSubscriptionButton } from '@/components/billing/SubscriptionActions'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Billing & Plan — FoodTaxi' }
@@ -245,6 +246,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { ex
             </div>
           </div>
         </div>
+        <MobileNav activeHref="/dashboard/billing" />
       </div>
     </>
   )

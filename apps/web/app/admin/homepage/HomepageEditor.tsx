@@ -108,7 +108,7 @@ export function HomepageEditor({ initial }: { initial: Section[] }) {
         </button>
       </div>
 
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `@keyframes spin { to { transform: rotate(360deg); } }` }} />
 
       {/* Success banner */}
       {status === 'saved' && (

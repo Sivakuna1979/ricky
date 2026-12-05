@@ -200,7 +200,7 @@ export default function BusinessRegisterPage() {
         <div className="ft-reg-steps" style={{ display: 'flex', alignItems: 'center', marginBottom: 28, gap: 0 }}>
           {/* At very narrow widths (large text / zoom) three nowrap labels
               don't fit: keep only the current step's label. */}
-          <style>{`@media(max-width:360px){.ft-reg-steps .ft-reg-label:not(.ft-reg-active){width:0;overflow:hidden}}`}</style>
+          <style dangerouslySetInnerHTML={{ __html: `@media(max-width:360px){.ft-reg-steps .ft-reg-label:not(.ft-reg-active){width:0;overflow:hidden}}` }} />
           {STEPS.map((label, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>

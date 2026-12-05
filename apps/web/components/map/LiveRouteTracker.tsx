@@ -25,7 +25,9 @@ const SCHED = {
   now:    { label: 'Scheduled now', color: '#f59e0b', glyph: '' },
 }
 
-const stFor = (s) => s.status === 'upcoming' && s.sched === 'passed' ? SCHED.passed
+const CLOSED_ST = { label: 'Closed', color: '#dc2626', glyph: '✕' }
+const stFor = (s) => s.order?.block === 'closed_day' ? CLOSED_ST
+  : s.status === 'upcoming' && s.sched === 'passed' ? SCHED.passed
   : s.status === 'upcoming' && s.sched === 'now' ? SCHED.now
   : STATUS[s.status] ?? STATUS.upcoming
 
@@ -37,6 +39,7 @@ const OFF_TEXT = {
   paused: 'Service is paused for a short while. The van will be back shortly.',
   hidden: 'Live position is switched off for this van.',
   future_date: 'This is the planned route. Live tracking is only available on the day.',
+  closed: 'The van is not operating on this date.',
 }
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -69,12 +72,20 @@ function stopPopupHtml(s, etaNote) {
     <div class="lrt-pop-name">${esc(s.name)}</div>
     ${s.village ? `<div class="lrt-pop-sub">${esc(s.village)}</div>` : ''}
     <div class="lrt-pop-row">Arrives <b>${esc(s.arrive ?? '—')}</b> · Leaves <b>${esc(s.depart ?? '—')}</b></div>
-    ${s.status === 'cancelled' ? '<div class="lrt-pop-row" style="color:#dc2626;font-weight:800">This stop is cancelled today</div>' : eta}
+    ${s.order?.block === 'closed_day' ? '<div class="lrt-pop-row" style="color:#dc2626;font-weight:800">The van is closed on this date</div>' : s.status === 'cancelled' ? '<div class="lrt-pop-row" style="color:#dc2626;font-weight:800">This stop is cancelled today</div>' : eta}
     ${s.lat != null && s.status !== 'cancelled' ? `<a class="lrt-pop-btn" href="${directionsUrl(s.lat, s.lng)}" target="_blank" rel="noopener">🧭 Directions to this stop</a>` : ''}
   </div>`
 }
 
-export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', startOpen = false }: any) {
+// onOrder(stop, snap): the page handles "Order for this stop" itself (the van
+// page opens its own menu with the stop chosen). orderLinkBase: a page to send
+// people to instead, with ?stop=&date= added (the standalone tracking page
+// sends them to the van page). With neither, no Order buttons are shown.
+// selectedStopId/selectedDate highlight the stop the customer has already
+// chosen; onSnapshot hands every fresh snapshot to the page (closures arrive
+// here within seconds of being published); renderStopExtra adds the page's own
+// control to a stop row.
+export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', startOpen = false, onOrder = null, orderLinkBase = null, selectedStopId = null, selectedDate = null, onSnapshot = null, renderStopExtra = null }: any) {
   const [snap, setSnap] = useState<any>(null)
   const [date, setDate] = useState<string | null>(null)
   const [loadError, setLoadError] = useState(false)
@@ -125,6 +136,7 @@ export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', s
       if (!full && statusSig.current && sig !== statusSig.current) setTimeout(() => load(true, d), 0)
       statusSig.current = sig
       setSnap(data)
+      try { onSnapshot?.(data) } catch {}
     } catch {
       failures.current += 1
       if (failures.current >= 2) setReconnecting(true)
@@ -314,11 +326,12 @@ export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', s
   const live = tracking.state === 'live'
   const age = hasPosition ? Math.max(0, Math.round((Date.now() - new Date(tracking.updatedAt).getTime()) / 1000)) : null
   const ageText = age == null ? '' : age < 60 ? `${age}s ago` : `${Math.floor(age / 60)} min ago`
-  const title = live ? 'Van tracking — LIVE' : tracking.state === 'last_known' ? 'Last known position' : snap.isToday ? 'Not tracking right now' : 'Planned route'
-  const titleColor = live ? '#4ade80' : tracking.state === 'last_known' ? '#fbbf24' : '#9ca3af'
+  const closure = snap.closure ?? null
+  const title = closure ? closure.title : live ? 'Van tracking — LIVE' : tracking.state === 'last_known' ? 'Last known position' : snap.isToday ? 'Not tracking right now' : 'Planned route'
+  const titleColor = closure ? '#f87171' : live ? '#4ade80' : tracking.state === 'last_known' ? '#fbbf24' : '#9ca3af'
   const noService = stops.length === 0
   // No route running: fall back to the timetable (today by the clock, another day from the top).
-  const planned = !snap.routeRunning && !current && !next && !noService
+  const planned = !snap.routeRunning && !current && !next && !noService && !snap.closure
   const clocked = stops.some(s => s.sched)
   const schedNow = planned ? stops.find(s => s.sched === 'now') : null
   const schedNext = planned ? (clocked ? stops.find(s => s.sched === 'later') : stops.find(s => s.status !== 'cancelled')) : null
@@ -339,7 +352,7 @@ export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', s
         {(snap.days ?? []).map(d => (
           <button key={d.date} role="tab" aria-selected={d.date === snap.date} onClick={() => { setDate(d.date === snap.days[0].date ? null : d.date); setFollow(true) }}
             className={`lrt-day${d.date === snap.date ? ' lrt-day-on' : ''}${d.hasService ? '' : ' lrt-day-off'}`}>
-            <b>{d.label}</b><span>{d.date.slice(8)}/{d.date.slice(5, 7)}{d.hasService ? '' : ' · closed'}</span>
+            <b>{d.label}</b><span style={d.closed ? { color: '#f87171', fontWeight: 800 } : undefined}>{d.date.slice(8)}/{d.date.slice(5, 7)}{d.closed ? ' · CLOSED' : d.hasService ? '' : ' · no service'}</span>
           </button>
         ))}
       </div>
@@ -348,15 +361,23 @@ export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', s
       <div className="lrt-card lrt-panel" aria-live="polite">
         <div className="lrt-head">
           <span className={`lrt-dot${live ? ' lrt-dot-live' : ''}`} style={{ background: titleColor }} />
-          <span className="lrt-title" style={{ color: titleColor }}>🚐 {title}</span>
+          <span className="lrt-title" style={{ color: titleColor }}>{closure ? '🔴' : '🚐'} {title}</span>
           {reconnecting && <span className="lrt-recon">Reconnecting…</span>}
         </div>
-        {!hasPosition && !noService && <div className="lrt-note">{planned && clocked && !schedNow && !schedNext ? "Today's scheduled stops have finished." : OFF_TEXT[tracking.reason] ?? OFF_TEXT.no_signal}</div>}
+        {closure && (
+          <div className="lrt-closure" role="status">
+            <p>{closure.message}</p>
+            {closure.reason && <small>Reason: {closure.reason}</small>}
+            {closure.start_date !== closure.end_date && <small>Closed {closure.rangeTitle.replace('CLOSED — ', '').toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase()).replace(' To ', ' to ')}.</small>}
+            <small>Online ordering is not available for this date. Choose another day above.</small>
+          </div>
+        )}
+        {!closure && !hasPosition && !noService && <div className="lrt-note">{planned && clocked && !schedNow && !schedNext ? "Today's scheduled stops have finished." : OFF_TEXT[tracking.reason] ?? OFF_TEXT.no_signal}</div>}
         {tracking.state === 'last_known' && <div className="lrt-note">The van stopped sending its position {ageText}. This is where it was last seen, not necessarily where it is now.</div>}
 
         {noService ? (
           <div className="lrt-note" style={{ fontSize: 14 }}>No stops are scheduled for {snap.dayName}. Choose another day above.</div>
-        ) : (
+        ) : closure ? null : (
           <>
             <div className="lrt-grid">
               {current && <div><span>Current stop</span><b>{current.n}. {current.name}{current.village ? `, ${current.village}` : ''}</b></div>}
@@ -433,17 +454,34 @@ export function LiveRouteTracker({ slug, logoUrl, height = 'min(62vh, 480px)', s
             <ol className="lrt-list">
               {stops.map(s => {
                 const st = stFor(s)
+                const ord = s.order
+                const chosen = selectedStopId && s.scheduleId === selectedStopId && (!selectedDate || selectedDate === snap.date)
+                const showOrder = !!ord && !!(onOrder || orderLinkBase)
+                const href = showOrder && ord.can && orderLinkBase ? `${orderLinkBase}?stop=${encodeURIComponent(s.scheduleId)}&date=${snap.date}` : null
                 return (
-                  <li key={s.key} className={s.status === 'cancelled' ? 'lrt-cancelled' : ''}>
-                    <button onClick={() => focusStop(s)} disabled={s.lat == null} aria-label={`Stop ${s.n}, ${s.name}, ${st.label}. Show on map`}>
-                      <i style={{ background: st.color }}>{s.n}</i>
-                      <span className="lrt-li-main">
-                        <b>{s.name}</b>
-                        <small>{[s.village, `${s.arrive ?? '—'} – ${s.depart ?? '—'}`].filter(Boolean).join(' · ')}</small>
-                        {s.etaHm && s.status !== 'cancelled' && <small style={{ color: '#fdba74' }}>Est. arrival {s.etaHm}{s.etaBasis === 'driving' ? ' (driving time)' : ' (running late)'}</small>}
-                      </span>
+                  <li key={s.key} className={`${s.status === 'cancelled' ? 'lrt-cancelled' : ''}${chosen ? ' lrt-chosen' : ''}`}>
+                    <div className="lrt-row">
+                      <button className="lrt-rowmain" onClick={() => focusStop(s)} disabled={s.lat == null} aria-label={`Stop ${s.n}, ${s.name}, ${st.label}${s.lat != null ? '. Show on map' : ''}`}>
+                        <i style={{ background: st.color }}>{s.n}</i>
+                        <span className="lrt-li-main">
+                          <b><span className="lrt-time">{s.arrive ?? '—'}</span> {s.name}</b>
+                          <small>{[s.village, s.depart ? `Until ${s.depart}` : null].filter(Boolean).join(' · ')}</small>
+                          {s.etaHm && s.status !== 'cancelled' && <small style={{ color: '#fdba74' }}>Est. arrival {s.etaHm}{s.etaBasis === 'driving' ? ' (driving time)' : ' (running late)'}</small>}
+                        </span>
+                      </button>
                       <em style={{ color: st.color, borderColor: st.color }}>{st.glyph ? `${st.glyph} ` : ''}{st.label}</em>
-                    </button>
+                      {renderStopExtra ? renderStopExtra(s, snap) : null}
+                    </div>
+                    {(showOrder || (s.lat != null && s.status !== 'cancelled')) && (
+                      <div className="lrt-actions">
+                        {showOrder && (ord.can
+                          ? (href
+                            ? <a className="lrt-order" href={href}>🛒 {chosen ? 'Collecting here ✓' : 'Order'}</a>
+                            : <button className={`lrt-order${chosen ? ' lrt-order-on' : ''}`} onClick={() => onOrder(s, snap)}>🛒 {chosen ? 'Collecting here ✓' : 'Order'}</button>)
+                          : <span className="lrt-order-off" title={ord.message}>{ord.label}</span>)}
+                        {s.lat != null && s.status !== 'cancelled' && <a className="lrt-dir" href={directionsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer">🧭 Directions</a>}
+                      </div>
+                    )}
                   </li>
                 )
               })}
@@ -518,13 +556,27 @@ const CSS = `
 .lrt-listhead{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:13px 16px;background:none;border:none;color:#e5e7eb;font-size:14px;cursor:pointer;font-family:inherit}
 .lrt-listhead span{font-size:12px;font-weight:700;color:#93c5fd}
 .lrt-list{list-style:none;margin:0;padding:0 8px 8px}
-.lrt-list li button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 8px;border:none;border-top:1px solid #1e2a45;background:none;color:#e5e7eb;text-align:left;cursor:pointer;font-family:inherit}
-.lrt-list li button:disabled{cursor:default}
-.lrt-list li button>i{flex:0 0 26px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:900;font-style:normal}
+.lrt-list li{border-top:1px solid #1e2a45;padding:9px 8px}
+.lrt-chosen{background:rgba(249,115,22,.08);border-radius:12px;border-top-color:transparent!important;box-shadow:inset 0 0 0 1px rgba(249,115,22,.55)}
+.lrt-row{display:flex;align-items:flex-start;gap:8px}
+.lrt-rowmain{display:flex;align-items:flex-start;gap:10px;flex:1;min-width:0;padding:0;border:none;background:none;color:#e5e7eb;text-align:left;cursor:pointer;font-family:inherit}
+.lrt-rowmain:disabled{cursor:default}
+.lrt-rowmain>i{flex:0 0 26px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:900;font-style:normal;margin-top:1px}
 .lrt-li-main{flex:1;min-width:0}
-.lrt-li-main b{display:block;font-size:14px;overflow-wrap:anywhere}
-.lrt-li-main small{display:block;font-size:11.5px;color:#9ca3af;margin-top:1px}
-.lrt-list em{flex:0 0 auto;font-style:normal;font-size:10px;font-weight:800;padding:3px 7px;border-radius:8px;border:1px solid;white-space:nowrap}
+.lrt-li-main b{display:block;font-size:14.5px;line-height:1.25;overflow-wrap:anywhere}
+.lrt-time{color:var(--brand,#f97316);font-weight:900;font-variant-numeric:tabular-nums;margin-right:2px}
+.lrt-li-main small{display:block;font-size:12px;color:#9ca3af;margin-top:2px}
+.lrt-list em{flex:0 0 auto;font-style:normal;font-size:10px;font-weight:800;padding:3px 7px;border-radius:8px;border:1px solid;white-space:nowrap;margin-top:2px}
+.lrt-actions{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0 1px 36px}
+.lrt-order,.lrt-dir,.lrt-order-off{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border-radius:11px;font-size:13.5px;font-weight:800;font-family:inherit;text-decoration:none;white-space:nowrap;box-sizing:border-box}
+.lrt-order{border:none;background:linear-gradient(135deg,var(--brand,#f97316),var(--brand2,#ea580c));color:#fff;cursor:pointer;flex:1 1 120px;max-width:220px;box-shadow:0 2px 8px rgba(249,115,22,.3)}
+.lrt-order-on{background:#14532d;box-shadow:none;color:#bbf7d0}
+.lrt-dir{border:1px solid #2b3a5c;background:#111a30;color:#93c5fd;flex:0 1 auto}
+.lrt-order-off{border:1px dashed #374151;color:#9ca3af;background:transparent;font-weight:700;font-size:12.5px}
 .lrt-cancelled .lrt-li-main b{text-decoration:line-through;color:#9ca3af}
-@media(max-width:340px){.lrt-controls button{font-size:11px;padding:9px 3px}.lrt-list em{font-size:9px;padding:2px 5px}}
+.lrt-cancelled .lrt-time{color:#6b7280}
+.lrt-closure{margin-top:10px;padding:12px 14px;border-radius:12px;background:rgba(220,38,38,.12);border:1px solid rgba(248,113,113,.4)}
+.lrt-closure p{margin:0;font-size:14px;line-height:1.5;color:#fee2e2}
+.lrt-closure small{display:block;font-size:12px;color:#fca5a5;margin-top:6px;line-height:1.45}
+@media(max-width:340px){.lrt-controls button{font-size:11px;padding:9px 3px}.lrt-list em{font-size:9px;padding:2px 5px}.lrt-actions{margin-left:0}.lrt-order,.lrt-dir,.lrt-order-off{padding:0 12px;font-size:12.5px}}
 `

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { withCollections, collectionText } from '@/lib/ordering/collection'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { isSuperAdmin } from '@/lib/isSuperAdmin'
@@ -23,7 +24,14 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   // cause and makes a perfectly real order look like it doesn't exist.
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
-  return NextResponse.json(order)
+  // The collection stop's date and scheduled time, read separately and
+  // forgivingly so a missing column can never make a real order unreadable.
+  let collection: any = null
+  try {
+    const { data: extra } = await admin.from('orders').select('id, service_date, pickup_stop_id').eq('id', params.id).maybeSingle()
+    if (extra) collection = (await withCollections(admin, [extra]))[0]?.collection ?? null
+  } catch {}
+  return NextResponse.json({ ...order, collection, collection_text: collectionText(collection) })
 }
 
 // DELETE /api/orders/[id] — permanently removes an order (and its items,

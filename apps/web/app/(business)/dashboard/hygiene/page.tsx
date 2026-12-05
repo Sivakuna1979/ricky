@@ -2,6 +2,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 // Temperature types with UK-safe ranges (matches /api/hygiene/temperature).
 // pick: scroll-wheel range and a sensible default so logging is one scroll.
@@ -728,13 +729,7 @@ export default function HygienePage() {
             )}
           </div>
         </div>
-        <nav className="bottom">
-          {NAV.map(n => (
-            <a key={n.href} href={n.href} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:2, textDecoration:'none', color: n.active ? '#f97316' : '#9ca3af', fontSize:10, fontWeight:600, minWidth:56, flexShrink:0, padding:'2px 4px', scrollSnapAlign:'start' }}>
-              <span style={{ fontSize:20 }}>{n.icon}</span>{n.label}
-            </a>
-          ))}
-        </nav>
+        <MobileNav activeHref="/dashboard/hygiene" />
       </div>
     </>
   )

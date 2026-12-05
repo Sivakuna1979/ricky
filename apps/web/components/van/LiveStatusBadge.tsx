@@ -6,9 +6,10 @@ export function LiveStatusBadge({ liveStatus }: { liveStatus: any }) {
   const { tradingStatus, orderingOpen, currentStop, nextStop, stopSource } = liveStatus
 
   const tradingLabel = tradingStatus === 'LIVE_NOW' ? 'Live Now'
+    : tradingStatus === 'CLOSED_TODAY' ? 'Closed Today'
     : tradingStatus === 'SCHEDULED_TODAY' ? 'Scheduled Today'
     : 'Not Currently Trading'
-  const dotColor = tradingStatus === 'LIVE_NOW' ? '#10b981' : tradingStatus === 'SCHEDULED_TODAY' ? '#fbbf24' : '#6b7280'
+  const dotColor = tradingStatus === 'LIVE_NOW' ? '#10b981' : tradingStatus === 'CLOSED_TODAY' ? '#ef4444' : tradingStatus === 'SCHEDULED_TODAY' ? '#fbbf24' : '#6b7280'
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>

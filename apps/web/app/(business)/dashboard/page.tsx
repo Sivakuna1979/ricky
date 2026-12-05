@@ -6,6 +6,7 @@ import { FOODTAXI_MONTHLY_PRICE_GBP, FOODTAXI_PLAN_FEATURES } from '@/lib/subscr
 import { computeHasAccess, embeddedSubscription, getSubscriptionState, isSignupTrial, trialDaysRemaining } from '@/lib/subscriptionAccess'
 import { getFreshVanIds } from '@/lib/tracking/liveness'
 import { OperationsSummary } from '@/components/operations/OperationsSummary'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 const PLAN_FEATURES = FOODTAXI_PLAN_FEATURES
 
@@ -171,6 +172,7 @@ export default async function BusinessDashboardPage() {
     { icon: '📈', label: 'Analytics',    href: '/dashboard/analytics',active: false },
     { icon: '💳', label: 'My Plan',      href: '/dashboard/billing',  active: false },
     { icon: '🗺️', label: 'Tracking',     href: '/dashboard/tracking', active: false },
+    { icon: '🔴', label: 'Closures', href: '/dashboard/closures', active: false },
     { icon: '💬', label: 'WhatsApp',     href: '/dashboard/whatsapp', active: false },
     { icon: '📣', label: 'Marketing', href: '/dashboard/marketing' },
     { icon: '⚙️', label: 'Settings',     href: '/dashboard/settings', active: false },
@@ -422,14 +424,7 @@ export default async function BusinessDashboardPage() {
         </div>
 
         {/* Mobile bottom nav */}
-        <nav className="biz-bottom">
-          {NAV.map(n => (
-            <a key={n.href} href={n.href} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:2, textDecoration:'none', color: n.active ? '#f97316' : '#9ca3af', fontSize:10, fontWeight:600, minWidth:56, flexShrink:0, padding:'2px 4px', scrollSnapAlign:'start' }}>
-              <span style={{ fontSize:20 }}>{n.icon}</span>
-              {n.label}
-            </a>
-          ))}
-        </nav>
+        <MobileNav activeHref="/dashboard" />
       </div>
     </>
   )

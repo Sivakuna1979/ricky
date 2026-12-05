@@ -50,13 +50,13 @@ export default async function ReceiptPage({ params }: { params: { id: string } }
 
   return (
     <div className="receipt-page" style={{ minHeight: '100vh', background: '#f5f6fa', padding: '24px 16px', fontFamily: '-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif' }}>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @media print {
           body { background: #fff !important; }
           .no-print { display: none !important; }
           .receipt-card { box-shadow: none !important; border: none !important; max-width: 320px !important; margin: 0 auto !important; }
         }
-      `}</style>
+      ` }} />
       <div className="receipt-card" style={{ maxWidth: 380, margin: '0 auto', background: '#fff', borderRadius: 14, padding: '28px 24px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)' }}>
         <div style={{ textAlign: 'center', marginBottom: 16 }}>
           {van?.profile_image_url && <img src={van.profile_image_url} alt="" style={{ width: 48, height: 48, borderRadius: 10, objectFit: 'cover', marginBottom: 8 }} />}

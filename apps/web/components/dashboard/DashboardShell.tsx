@@ -4,35 +4,9 @@
 // analytics pages (not a redesign), factored out here only because these
 // are four new pages sharing identical chrome; existing pages are left
 // exactly as they are.
-export const NAV_ITEMS = [
-  { icon: '📊', label: 'Dashboard',  href: '/dashboard' },
-  { icon: '🎯', label: 'Command Centre', href: '/dashboard/command-centre' },
-  { icon: '🚐', label: 'My Vans',    href: '/dashboard/vans' },
-  { icon: '📦', label: 'Orders',     href: '/dashboard/orders' },
-  { icon: '🧾', label: 'POS',        href: '/dashboard/pos' },
-  { icon: '🍳', label: 'Kitchen',    href: '/dashboard/kitchen' },
-  { icon: '📋', label: 'Menu',       href: '/dashboard/menu' },
-  { icon: '🤖', label: 'FoodTaxi AI', href: '/dashboard/ai' },
-  { icon: '🧠', label: 'Memory',     href: '/dashboard/memory' },
-  { icon: '🗺️', label: 'Routes',     href: '/dashboard/routes' },
-  { icon: '📦', label: 'Stock',      href: '/dashboard/stock' },
-  { icon: '🚚', label: 'Suppliers',  href: '/dashboard/suppliers' },
-  { icon: '👥', label: 'Team',       href: '/dashboard/team' },
-  { icon: '🔧', label: 'Fleet',      href: '/dashboard/fleet' },
-  { icon: '🔔', label: 'Notifications', href: '/dashboard/notifications' },
-  { icon: '⚡', label: 'Automations', href: '/dashboard/automations' },
-  { icon: '📈', label: 'Analytics',  href: '/dashboard/analytics' },
-  { icon: '💰', label: 'Finance',    href: '/dashboard/finance' },
-  { icon: '🔌', label: 'Integrations', href: '/dashboard/integrations' },
-  { icon: '🏢', label: 'Group', href: '/dashboard/group' },
-  { icon: '👥', label: 'Customers',  href: '/dashboard/customers' },
-  { icon: '💳', label: 'My Plan',    href: '/dashboard/billing' },
-  { icon: '🎪', label: 'Events',     href: '/van/events' },
-  { icon: '🧼', label: 'Hygiene',    href: '/dashboard/hygiene' },
-  { icon: '💬', label: 'WhatsApp',   href: '/dashboard/whatsapp' },
-  { icon: '📣', label: 'Marketing',  href: '/dashboard/marketing' },
-  { icon: '⚙️', label: 'Settings',  href: '/dashboard/settings' },
-]
+import { NAV_ITEMS } from './navItems'
+import { MobileNav } from './MobileNav'
+export { NAV_ITEMS }
 
 export function DashboardShell({ businessName, activeHref, title, subtitle, children }: {
   businessName: string; activeHref: string; title: string; subtitle?: string; children: React.ReactNode
@@ -84,13 +58,7 @@ export function DashboardShell({ businessName, activeHref, title, subtitle, chil
             {children}
           </div>
         </div>
-        <nav className="biz-bottom">
-          {NAV_ITEMS.map(n => (
-            <a key={n.href} href={n.href} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:2, textDecoration:'none', color: n.href === activeHref ? '#f97316' : '#9ca3af', fontSize:10, fontWeight:600, minWidth:56, flexShrink:0, padding:'2px 4px', scrollSnapAlign:'start' }}>
-              <span style={{ fontSize:20 }}>{n.icon}</span>{n.label}
-            </a>
-          ))}
-        </nav>
+        <MobileNav activeHref={activeHref} />
       </div>
     </>
   )

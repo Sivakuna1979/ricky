@@ -9,6 +9,7 @@ import { shortOrderNumber } from '@/lib/orderNumber'
 import { CurrentStopBanner } from '@/components/routes/CurrentStopBanner'
 import { PosLoyaltyWidget } from '@/components/crm/PosLoyaltyWidget'
 import { useStripeTerminal } from '@/lib/pos/useStripeTerminal'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 // Never lose a completed sale to a dropped connection: if the till can't
 // reach the server, the sale is saved here and retried automatically once
@@ -804,13 +805,7 @@ export default function PosPage() {
             )}
           </div>
         </div>
-        <nav className="bottom">
-          {NAV.map(n => (
-            <a key={n.href} href={n.href} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, textDecoration: 'none', color: n.active ? '#f97316' : '#9ca3af', fontSize: 10, fontWeight: 600, minWidth: 56, flexShrink: 0, padding: '2px 4px' }}>
-              <span style={{ fontSize: 20 }}>{n.icon}</span>{n.label}
-            </a>
-          ))}
-        </nav>
+        <MobileNav activeHref="/dashboard/pos" />
       </div>
     </>
   )

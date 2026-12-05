@@ -1,10 +1,12 @@
 // @ts-nocheck
+import { withCollections } from '@/lib/ordering/collection'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { OrderManageRow } from '@/components/orders/OrderManageRow'
 import { WhatsAppImport } from '@/components/orders/WhatsAppImport'
 import { NewOrderWatcher } from '@/components/orders/NewOrderWatcher'
 import { isSuperAdmin as checkSuperAdmin } from '@/lib/isSuperAdmin'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,9 +56,12 @@ export default async function OrdersPage() {
   const vanIds = (vans ?? []).map(v => v.id)
   const vanMap = Object.fromEntries((vans ?? []).map(v => [v.id, v.name]))
 
-  const { data: orders } = vanIds.length
+  const { data: rawOrders } = vanIds.length
     ? await supabase.from('orders').select('*, order_items(*)').in('van_id', vanIds).order('created_at', { ascending: false }).limit(100)
     : { data: [] }
+  // Each order's collection stop (the exact schedule row), date and the time
+  // the van is scheduled to be there.
+  const orders = await withCollections(supabase, rawOrders ?? [])
 
   const groups = { Today: [], Yesterday: [], 'This Week': [], Older: [] }
   const now = new Date()
@@ -130,13 +135,7 @@ export default async function OrdersPage() {
           </div>
         </div>
 
-        <nav className="biz-bottom">
-          {NAV.map(n => (
-            <a key={n.href} href={n.href} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:2, textDecoration:'none', color: n.active ? '#f97316' : '#9ca3af', fontSize:10, fontWeight:600, minWidth:56, flexShrink:0, padding:'2px 4px', scrollSnapAlign:'start' }}>
-              <span style={{ fontSize:20 }}>{n.icon}</span>{n.label}
-            </a>
-          ))}
-        </nav>
+        <MobileNav activeHref="/dashboard/orders" />
       </div>
     </>
   )

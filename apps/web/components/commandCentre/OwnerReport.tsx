@@ -45,7 +45,7 @@ export function OwnerReport({ businessName }: { businessName: string }) {
 
   return (
     <div>
-      <style>{`@media print { .no-print { display: none !important; } body { background: #fff !important; } }`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `@media print { .no-print { display: none !important; } body { background: #fff !important; } }` }} />
       <div className="no-print" style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
         <button onClick={() => window.print()} style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: '#059669', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>🖨️ Print / Save as PDF</button>
         <button onClick={downloadCsv} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #e5e7eb', background: '#f5f6fa', color: '#374151', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>⬇ Download CSV</button>

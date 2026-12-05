@@ -301,11 +301,11 @@ function SectionEvents() {
         </div>
       </div>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @media(max-width:700px){
           #book-event .ft-event-split{grid-template-columns:1fr!important}
         }
-      `}</style>
+      ` }} />
     </section>
   )
 }

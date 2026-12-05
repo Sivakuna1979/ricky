@@ -180,6 +180,12 @@ export function DriverApp({ van, businessName, businessSlug }: any) {
           {notice && <div style={{ fontSize: 13, fontWeight: 700, color: '#fbbf24', marginTop: 10 }}>{notice}</div>}
         </div>
 
+        {/* Urgent closure */}
+        <a href="/dashboard/closures" style={{ display: 'block', ...panel, textDecoration: 'none', color: '#fca5a5', fontSize: 14, fontWeight: 800 }}>
+          🔴 Not going out today? Close the van →
+          <div style={{ fontSize: 12, fontWeight: 500, color: '#9ca3af', marginTop: 3 }}>Tells customers straight away and stops new orders for the day.</div>
+        </a>
+
         {/* Put it on the Home Screen */}
         {!standalone && (
           <div style={{ ...panel, background: 'rgba(59,130,246,.10)', border: '1px solid rgba(59,130,246,.35)' }}>

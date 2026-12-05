@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { sortCategories } from '@/lib/categoryOrder'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 const CATEGORIES = ['Fish', 'Chips', 'Burgers', 'Chicken', 'Vegetarian', 'Sides', 'Extras', 'Drinks', 'Desserts', 'Specials', 'Mains', 'Starters']
 
@@ -178,7 +179,7 @@ function AIScanModal({ vanId, onClose, onImported }) {
                   <div key={i} style={{ width:10, height:10, borderRadius:'50%', background:'#f97316', animation:`pulse 1.2s ease-in-out ${i*0.4}s infinite` }} />
                 ))}
               </div>
-              <style>{`@keyframes pulse{0%,80%,100%{opacity:.3;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}`}</style>
+              <style dangerouslySetInnerHTML={{ __html: `@keyframes pulse{0%,80%,100%{opacity:.3;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}` }} />
             </div>
           )}
 
@@ -560,13 +561,7 @@ export default function MenuPage() {
           </div>
         </div>
 
-        <nav className="biz-bottom">
-          {NAV.map(n => (
-            <a key={n.href} href={n.href} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:2, textDecoration:'none', color: n.active ? '#f97316' : '#9ca3af', fontSize:10, fontWeight:600, minWidth:56, flexShrink:0, padding:'2px 4px', scrollSnapAlign:'start' }}>
-              <span style={{ fontSize:20 }}>{n.icon}</span>{n.label}
-            </a>
-          ))}
-        </nav>
+        <MobileNav activeHref="/dashboard/menu" />
       </div>
 
       {/* Add/Edit Modal */}

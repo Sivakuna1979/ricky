@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { AnalyticsDashboard } from '@/components/analytics/AnalyticsDashboard'
 import { CustomerFunnelWidget } from '@/components/analytics/CustomerFunnelWidget'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Analytics — FoodTaxi' }
@@ -89,6 +90,7 @@ export default async function AnalyticsPage() {
             <CustomerFunnelWidget businessId={business.id} />
           </div>
         </div>
+        <MobileNav activeHref="/dashboard/analytics" />
       </div>
     </>
   )

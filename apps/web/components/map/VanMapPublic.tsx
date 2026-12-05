@@ -27,6 +27,7 @@ interface FoodTaxiVan {
   phone?: string
   slug?: string
   isLive?: boolean
+  closedNote?: string | null
 }
 
 interface Props {
@@ -228,7 +229,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
       const list = await fetch('/api/foodtaxi-businesses').then(r => r.json())
       const vans: FoodTaxiVan[] = (Array.isArray(list) ? list : [])
         .filter((b: any) => b.lat != null && b.lng != null)
-        .map((b: any) => ({ id: b.slug, name: b.name, lat: b.lat, lng: b.lng, van_type: b.business_type, slug: b.slug, isLive: !!b.isLive }))
+        .map((b: any) => ({ id: b.slug, name: b.name, lat: b.lat, lng: b.lng, van_type: b.business_type, slug: b.slug, isLive: !!b.isLive, closedNote: b.closedNote ?? null }))
       setFoodTaxiVans(vans)
     } catch {}
   }, [])
@@ -334,7 +335,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
       const eta   = dist?Math.round((dist/30)*60):null
       const mapsUrl=`https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}&travelmode=driving`
       const popup=`<div class="ft-pop">
-        <div class="ft-pop-tag" style="color:${color}">${v.isLive?'● Live now on FoodTaxi':'On FoodTaxi'}</div>
+        <div class="ft-pop-tag" style="color:${v.closedNote?'#dc2626':color}">${v.closedNote?`● ${esc(v.closedNote)}`:v.isLive?'● Live now on FoodTaxi':'On FoodTaxi'}</div>
         <div class="ft-pop-name">🚐 ${esc(v.name)}</div>
         ${dist!=null?`<div class="ft-pop-sub">📍 ${dist.toFixed(1)} mi · ~${eta} min drive</div>`:''}
         <div class="ft-pop-btns">
@@ -432,11 +433,11 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
           {/* On phones the logo/text/button row has no room: the text column
               collapsed to one word per line. Let the text drop under the logo
               when it gets tight and give the button its own full-width row. */}
-          <style>{`
+          <style dangerouslySetInnerHTML={{ __html: `
             .ft-biz-card{flex-wrap:wrap}
             .ft-biz-card .ft-biz-text{flex:1 1 150px!important}
             @media(max-width:520px){.ft-biz-card .ft-biz-cta{flex:1 0 100%!important;text-align:center}}
-          `}</style>
+          ` }} />
           {[...ftBizList]
             .filter((b: any) => typeFilters.size === 0 || typeFilters.has(b.business_type))
             .sort((a: any, b: any) => {
@@ -460,6 +461,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
                       <div style={{ fontWeight:900, fontSize:17 }}>{b.name}</div>
                       <span style={{ background:'#10b981', color:'#fff', fontSize:9, fontWeight:800, padding:'2px 8px', borderRadius:8, letterSpacing:0.5 }}>✓ VERIFIED</span>
                       {b.isLive && <span style={{ background:'#22c55e', color:'#fff', fontSize:9, fontWeight:800, padding:'2px 8px', borderRadius:8, letterSpacing:0.5 }}>🟢 LIVE NOW</span>}
+                      {b.closedNote && <span style={{ background:'#dc2626', color:'#fff', fontSize:9, fontWeight:800, padding:'2px 8px', borderRadius:8, letterSpacing:0.5 }}>🔴 {String(b.closedNote).toUpperCase()}</span>}
                     </div>
                     <div style={{ fontSize:12, color:'rgba(255,255,255,0.55)', marginTop:3 }}>
                       📍 {b.isLive ? 'Trading now' : [b.city, b.postcode].filter(Boolean).join(' · ')}{dist != null ? ` · ${dist.toFixed(1)} mi away` : ''}

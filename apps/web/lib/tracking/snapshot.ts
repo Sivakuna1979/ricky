@@ -7,6 +7,9 @@ import { londonNow, dowOfDate, addDays, DAY_NAMES } from './londonTime'
 import { decideTracking, withinOperatingWindow } from './visibility'
 import { stopsFromSchedule, stopsFromSession, routeProgress, applyEta, withScheduleClock } from './stops'
 import { routeThrough, driveSeconds } from './routing'
+import { closureOn, publicClosure } from '@/lib/closures/closures'
+import { loadClosures } from '@/lib/closures/store'
+import { stopOrderState } from '@/lib/ordering/stopAvailability'
 
 export async function buildTrackingSnapshot(admin: any, slug: string, opts: { date?: string | null; lite?: boolean; now?: Date } = {}) {
   const nowDate = opts.now ?? new Date()
@@ -32,15 +35,23 @@ export async function buildTrackingSnapshot(admin: any, slug: string, opts: { da
   const dow = dowOfDate(date)
   const dayRows = schedule.filter((s: any) => s.day_of_week === dow)
 
+  // A date the owner has closed: the round is not running, whatever the
+  // weekly schedule says. The schedule itself is untouched.
+  const closures = await loadClosures(admin, van.id)
+  const closure = closureOn(closures, date)
+
   const session = isToday ? await getSessionForDate(admin, van.id, date).catch(() => null) : null
-  const sessionRunning = !!session && session.status === 'active'
+  const sessionRunning = !closure && !!session && session.status === 'active'
   const paused = sessionRunning && !!session.paused_at
 
   let stops = sessionRunning && session.stops?.length ? stopsFromSession(session.stops, schedule) : stopsFromSchedule(dayRows)
+  // Closed: show the planned stops as not happening — no "upcoming", no times to wait for.
+  if (closure) stops = stops.map(s => ({ ...s, status: 'cancelled' as const }))
 
   // Position — today only, and only inside working hours.
   let tracking: any = { state: 'off', reason: 'future_date' }
-  if (isToday) {
+  if (closure) tracking = { state: 'off', reason: 'closed' }
+  else if (isToday) {
     const window = withinOperatingWindow({
       visibility: (van.tracking_visibility ?? 'scheduled'),
       nowMinutes: london.minutes,
@@ -69,7 +80,16 @@ export async function buildTrackingSnapshot(admin: any, slug: string, opts: { da
   stops = applyEta(stops, { nowMinutes: london.minutes, driveSecondsToNext: toNext, driveSecondsCurrentToNext: currentToNext })
 
   // No route running today: say where the timetable puts the van right now.
-  if (isToday && !sessionRunning) stops = withScheduleClock(stops, london.minutes)
+  if (isToday && !sessionRunning && !closure) stops = withScheduleClock(stops, london.minutes)
+
+  // Can each stop take an order? The same rule checkout applies on the server.
+  const accepts = van.accepts_online_orders !== false && van.is_active !== false
+  stops = stops.map(s => ({
+    ...s,
+    order: s.scheduleId
+      ? stopOrderState({ accepts, closed: !!closure, date, today: london.date, nowMinutes: london.minutes, arrive: s.arrive, depart: s.depart, liveStatus: isToday && sessionRunning ? s.status : null })
+      : null,
+  }))
 
   // Road line through the stops that are still happening.
   let route = undefined
@@ -81,7 +101,7 @@ export async function buildTrackingSnapshot(admin: any, slug: string, opts: { da
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(london.date, i)
     const w = dowOfDate(d)
-    return { date: d, dow: w, label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : DAY_NAMES[w].slice(0, 3), dayName: DAY_NAMES[w], hasService: serviceDays.includes(w) }
+    return { date: d, dow: w, label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : DAY_NAMES[w].slice(0, 3), dayName: DAY_NAMES[w], hasService: serviceDays.includes(w), closed: serviceDays.includes(w) && !!closureOn(closures, d) }
   })
 
   return {
@@ -89,6 +109,10 @@ export async function buildTrackingSnapshot(admin: any, slug: string, opts: { da
     van: { id: van.id, name: van.name },
     date, dayName: DAY_NAMES[dow], isToday, now: nowDate.toISOString(), londonTime: london.hm,
     tracking,
+    closure: closure ? publicClosure(closure, date, london.date) : null,
+    // Every closure touching the next seven days, soonest first — for the notice at the top of the van page.
+    closures: closures.filter((c: any) => c.end_date >= london.date && c.start_date <= addDays(london.date, 6))
+      .map((c: any) => publicClosure(c, c.start_date < london.date ? london.date : c.start_date, london.date)),
     routeRunning: sessionRunning,
     paused,
     stops,

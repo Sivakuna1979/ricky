@@ -110,7 +110,7 @@ export default function AdminInvitationsPage() {
 
   return (
     <>
-      <style>{`html,body{margin:0;padding:0} .adm-wrap{display:flex;flex-direction:column;min-height:100vh;background:#070b14;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif}`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `html,body{margin:0;padding:0} .adm-wrap{display:flex;flex-direction:column;min-height:100vh;background:#070b14;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif}` }} />
       <div className="adm-wrap">
         {/* Topbar */}
         <div style={{ background:'rgba(255,255,255,0.04)', borderBottom:'1px solid rgba(255,255,255,0.08)', padding:'0 20px', height:56, display:'flex', alignItems:'center', justifyContent:'space-between' }}>

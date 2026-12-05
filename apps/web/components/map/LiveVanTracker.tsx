@@ -171,7 +171,7 @@ export function LiveVanTracker({ vanId, vanName, logo, pickup, height = '300px' 
           </button>
         )}
       </div>
-      <style>{`@keyframes pulse{0%{opacity:1}50%{opacity:.4}100%{opacity:1}}`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `@keyframes pulse{0%{opacity:1}50%{opacity:.4}100%{opacity:1}}` }} />
     </div>
   )
 }

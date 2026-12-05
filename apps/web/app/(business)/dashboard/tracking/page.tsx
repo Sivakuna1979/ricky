@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { GoLiveVan } from '@/components/tracking/GoLiveVan'
 import { StopPins } from '@/components/tracking/StopPins'
+import { MobileNav } from '@/components/dashboard/MobileNav'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Tracking — FoodTaxi' }
@@ -36,6 +37,7 @@ export default async function TrackingPage() {
     { icon: '🍳', label: 'Kitchen',   href: '/dashboard/kitchen' },
   { icon: '🎪', label: 'Events',    href: '/van/events' },
     { icon: '🗺️', label: 'Tracking',  href: '/dashboard/tracking', active: true },
+    { icon: '🔴', label: 'Closures', href: '/dashboard/closures', active: false },
     { icon: '📋', label: 'Menu',      href: '/dashboard/menu' },
     { icon: '💳', label: 'My Plan',   href: '/dashboard/billing' },
   { icon: '🧼', label: 'Hygiene',   href: '/dashboard/hygiene' },
@@ -101,13 +103,7 @@ export default async function TrackingPage() {
             )}
           </div>
         </div>
-        <nav className="bottom">
-          {NAV.map(n => (
-            <a key={n.href} href={n.href} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:2, textDecoration:'none', color: n.active ? '#f97316' : '#9ca3af', fontSize:10, fontWeight:600, minWidth:56, flexShrink:0, padding:'2px 4px', scrollSnapAlign:'start' }}>
-              <span style={{ fontSize:20 }}>{n.icon}</span>{n.label}
-            </a>
-          ))}
-        </nav>
+        <MobileNav activeHref="/dashboard/tracking" />
       </div>
     </>
   )

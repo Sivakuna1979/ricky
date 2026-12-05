@@ -43,7 +43,7 @@ export default async function AdminHomepagePage() {
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         html,body{margin:0;padding:0}
         .adm-wrap{display:flex;flex-direction:column;min-height:100vh;background:#070b14;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
         .adm-sidebar{width:200px;flex-shrink:0;background:rgba(255,255,255,.02);border-right:1px solid rgba(255,255,255,.06);padding:20px 10px}
@@ -55,7 +55,7 @@ export default async function AdminHomepagePage() {
           .adm-bottom-nav{display:flex;justify-content:space-around;align-items:center}
           .adm-main{padding:16px 14px 90px}
         }
-      `}</style>
+      ` }} />
       <div className="adm-wrap">
         <div style={{ background:'rgba(255,255,255,.04)', borderBottom:'1px solid rgba(255,255,255,.08)', padding:'0 16px', height:56, display:'flex', alignItems:'center', justifyContent:'space-between', flexShrink:0 }}>
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>

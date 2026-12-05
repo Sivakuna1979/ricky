@@ -3,6 +3,8 @@
 // driver's browser or a background tracking app), and does what follows from
 // it: store it, mark the van live, start today's route if it is time, and
 // move the route on when the van has clearly reached or left a stop.
+import { closureOn } from '@/lib/closures/closures'
+import { loadClosures } from '@/lib/closures/store'
 import { startRouteSession, getSessionForDate } from '@/lib/routes/sessions'
 import { londonNow } from './londonTime'
 import { withinOperatingWindow } from './visibility'
@@ -49,7 +51,9 @@ export async function recordPosition(admin: any, vanId: string, fix: Fix, driver
     // working hours — but only when the stops have map positions, because
     // without them GPS cannot move the route on and the driver would have to.
     const pinned = dayRows.some((r: any) => r.latitude != null && r.longitude != null)
-    if (!session && pinned) {
+    // …and never on a date the owner has closed.
+    const closedToday = !!closureOn(await loadClosures(admin, vanId), london.date)
+    if (!session && pinned && !closedToday) {
       const window = withinOperatingWindow({
         visibility: 'scheduled', nowMinutes: london.minutes,
         todayStops: dayRows.map((r: any) => ({ arrive: r.arrival_time, depart: r.departure_time })),

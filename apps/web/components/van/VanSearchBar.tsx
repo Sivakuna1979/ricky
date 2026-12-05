@@ -83,7 +83,7 @@ export function VanSearchBar({ initialPostcode = '', initialLat, initialLng, ini
 
   return (
     <div style={{ maxWidth: 680, margin: '0 auto', width: '100%' }}>
-      <style>{`@media(max-width:560px){.ft-sb-divider{display:none!important}.ft-sb-type{flex:1 1 100%!important;border-top:1px solid rgba(255,255,255,0.1)}.ft-sb-type select{flex:1;max-width:none!important}.ft-sb-btn{flex:1 1 100%!important}}`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `@media(max-width:560px){.ft-sb-divider{display:none!important}.ft-sb-type{flex:1 1 100%!important;border-top:1px solid rgba(255,255,255,0.1)}.ft-sb-type select{flex:1;max-width:none!important}.ft-sb-btn{flex:1 1 100%!important}}` }} />
       {/* Search pill */}
       <div style={{
         display: 'flex',

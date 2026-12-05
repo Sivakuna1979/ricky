@@ -2,6 +2,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { publicVanPosition } from '@/lib/tracking/publicPosition'
+import { londonNow, addDays } from '@/lib/tracking/londonTime'
+import { closureOn } from '@/lib/closures/closures'
+import { loadClosuresForVans } from '@/lib/closures/store'
 
 
 export async function GET(_req: NextRequest) {
@@ -25,6 +28,8 @@ export async function GET(_req: NextRequest) {
       city: b.city,
       logo: (b.vans ?? []).find((v: any) => v?.brand?.logo)?.brand?.logo ?? null,
       liveVanId: (b.vans ?? []).find((v: any) => v?.tracking_status === 'live')?.id ?? null,
+      primaryVanId: (b.vans ?? [])[0]?.id ?? null,
+      closedNote: null,
       lat: null,
       lng: null,
       isLive: false,
@@ -52,6 +57,21 @@ export async function GET(_req: NextRequest) {
       } catch {}
     }
 
+    // A closure the owner has published for today or tomorrow shows on the
+    // listing card too. Each business's own (first) van only — one van
+    // closing never marks another business closed.
+    try {
+      const admin = await createAdminClient()
+      const today = londonNow().date
+      const byVan = await loadClosuresForVans(admin, [...new Set(list.map((b: any) => b.primaryVanId).filter(Boolean))])
+      for (const b of list) {
+        const cl = b.primaryVanId ? byVan[b.primaryVanId] : null
+        if (!cl?.length) continue
+        if (closureOn(cl, today)) { b.closedNote = 'Closed today'; b.isLive = false }
+        else if (closureOn(cl, addDays(today, 1))) b.closedNote = 'Closed tomorrow'
+      }
+    } catch {}
+
     // Geocode postcodes (free bulk lookup) for whichever businesses don't
     // have a live position, so the homepage can still sort them by distance.
     const needsGeocode = list.filter((b: any) => !b.isLive)
@@ -74,7 +94,7 @@ export async function GET(_req: NextRequest) {
       } catch {}
     }
 
-    return NextResponse.json(list.map(({ liveVanId, ...b }: any) => b))
+    return NextResponse.json(list.map(({ liveVanId, primaryVanId, ...b }: any) => b))
   } catch {
     return NextResponse.json([])
   }

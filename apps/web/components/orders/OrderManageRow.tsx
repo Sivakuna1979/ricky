@@ -1,5 +1,6 @@
 // @ts-nocheck
 'use client'
+import { collectionText } from '@/lib/ordering/collection'
 import { useState } from 'react'
 
 const STATUS_COLORS = {
@@ -93,6 +94,11 @@ export function OrderManageRow({ order, vanName, isLast, isSuperAdmin }: any) {
           <div style={{ fontSize:12, color:'#888', marginTop:2 }}>
             {order.guest_name ? `${order.guest_name} · ` : ''}{vanName || 'Van'} · {new Date(order.created_at).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}
           </div>
+          {order.pickup_location && (
+            <div style={{ fontSize:12, color:'#ea580c', fontWeight:700, marginTop:2, overflowWrap:'anywhere' }}>
+              📍 {order.pickup_location}{order.collection && collectionText(order.collection) ? ` · ${collectionText(order.collection)}` : ''}
+            </div>
+          )}
         </div>
         {order.checked_in_at && ['pending', 'accepted', 'preparing'].includes(status) && (
           <span style={{ padding:'3px 10px', borderRadius:20, fontSize:11, fontWeight:800, background:'#dcfce7', color:'#166534', flexShrink:0 }}>🚗 Checked in</span>
@@ -107,7 +113,9 @@ export function OrderManageRow({ order, vanName, isLast, isSuperAdmin }: any) {
           <div style={{ paddingTop:12, display:'flex', flexDirection:'column', gap:4, marginBottom:10 }}>
             {order.guest_name && <div style={{ fontSize:13, color:'#111' }}>👤 <b>{order.guest_name}</b></div>}
             {order.guest_phone && <a href={`tel:${order.guest_phone}`} style={{ fontSize:13, color:'#2563eb', textDecoration:'none', fontWeight:600 }}>📞 {order.guest_phone}</a>}
-            {order.pickup_location && <div style={{ fontSize:13, color:'#ea580c', fontWeight:600 }}>📍 {order.pickup_location}{order.pickup_time ? ` · ~${order.pickup_time}` : ''}</div>}
+            {order.pickup_location && <div style={{ fontSize:13, color:'#ea580c', fontWeight:600 }}>📍 Collection stop: {order.pickup_location}{order.collection?.village ? `, ${order.collection.village}` : ''}</div>}
+            {order.collection && collectionText(order.collection) && <div data-testid="order-collection" style={{ fontSize:13, color:'#111', fontWeight:600 }}>🗓 {collectionText(order.collection)}</div>}
+            {order.pickup_time && <div style={{ fontSize:12, color:'#666' }}>⏰ {/^\d/.test(String(order.pickup_time)) ? `Customer collecting about ${order.pickup_time}` : `Customer collecting ${order.pickup_time}`}</div>}
             {order.notes && <div style={{ fontSize:12, color:'#666', fontStyle:'italic' }}>📝 {order.notes}</div>}
           </div>
 
