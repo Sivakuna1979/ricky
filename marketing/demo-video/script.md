@@ -6,17 +6,26 @@ Footage: automated recordings of a test copy of the site, loaded with Howe and C
 prices and Saturday stops as they appear on the public page. Demo customers are invented
 (names and 07700 900xxx numbers, which are reserved for fiction).
 
-## Cut A — teaser, 9:16 phone shape, about 75 seconds
+## Cut A — teaser, 9:16 phone shape, 69 seconds (version 2, after the owner's notes)
 
-| # | Time | On screen | Voice-over | Caption highlight |
-|---|------|-----------|-----------|-------------------|
-| 1 | 0:00–0:07 | FoodTaxi title card | Run a food van? Here's how FoodTaxi gets your orders in before you've even parked. | Orders in before you park |
-| 2 | 0:07–0:17 | Your van page: logo, today's stops and times | You get your own page. Customers see every stop on your round, and the time you'll be there. | Your own page · every stop, every time |
-| 3 | 0:17–0:33 | Tap Order on a stop → menu → basket → order placed | They tap Order beside their stop, choose their food, and it's booked for collection. There's no app to download. | Order at the stop · no app needed |
-| 4 | 0:33–0:43 | Your Orders screen: the order with stop, date and time | Each order arrives on your phone with the stop, the time, and what to cook. | Stop · time · what to cook |
-| 5 | 0:43–0:55 | Closures: "Close tomorrow" → the van page shows CLOSED | Not going out tomorrow? Close the day in two taps. Your page tells customers straight away, and ordering switches off. | Close a day in two taps |
-| 6 | 0:55–1:04 | Menu editor, then weekly schedule | Change your menu, your prices and your weekly stops yourself, whenever you like. | Your menu, your prices, your stops |
-| 7 | 1:04–1:16 | End card: price and web address | Try it free for fourteen days. No card needed. Then nineteen ninety-nine a month. Sign up at the food taxi dot com. | 14 days free · no card · £19.99/month · thefoodtaxi.com |
+Owner's notes on version 1 (5 Dec): male voice, more excitement; show everything, not just ordering;
+say that hygiene management comes free; professional finish.
+
+Voice: British male, AI-generated (Kokoro "bm_fable", slightly quick). Original music bed under the voice.
+
+| # | Time | On screen | Voice-over |
+|---|------|-----------|-----------|
+| 1 | 0:00 | Question card | Run a food van, or a takeaway? |
+| 2 | 0:03 | Phone rises: the dashboard | This is FoodTaxi! Your whole business, running from your phone. |
+| 3 | 0:08 | Your van page: today's stops and times | You get your own page. Every stop on your round, and the time you'll be there. |
+| 4 | 0:13 | Tap Order on a stop → menu → basket → checkout → Order Placed | Customers tap Order at their stop, pick their food, and it's booked. No app to download! |
+| 5 | 0:20 | Orders screen with the new order | Every order lands on your phone, with the stop, the time, and what to cook. |
+| 6 | 0:25 | Kitchen screen | Your kitchen screen even adds it all up for you. |
+| 7 | 0:29 | Till: tap items → Complete Sale | Serving at the hatch? Ring it up on the built-in till. |
+| 8 | 0:33 | Closures: Close tomorrow → published → the page shows CLOSED | Day off? Close it in two taps, and your page tells customers straight away. |
+| 9 | 0:39 | Hygiene: temperatures, daily checks, records ("FREE — included" sticker) | And here's the best bit. Food hygiene management is included, free! Fridge temperatures, daily checks, and records ready for your inspector. |
+| 10 | 0:49 | Flashes of menu editor, schedule, WhatsApp, events, sales figures; then the whole menu scrolling | And there's plenty more. Menus, schedules, WhatsApp ordering, events, and sales figures. It's all in there. |
+| 11 | 0:57 | End card: Try it FREE for 14 days · no card · £19.99 a month · thefoodtaxi.com | Try FoodTaxi free for fourteen days. No card needed. Then it's just nineteen ninety-nine a month. Sign up today, at the food taxi dot com. |
 
 ## Cut B — walkthrough, 16:9 wide, about 3½ minutes
 
@@ -33,11 +42,16 @@ prices and Saturday stops as they appear on the public page. Demo customers are 
 | 9 | On your phone (2:55) | Dashboard menu and "More" | Everything works from the phone in the van. |
 | 10 | Price (3:10) | End card | 14 days free, then £19.99 a month. |
 
-## Left out on purpose until proven on the live site
-- **Live van tracking** — only tested with simulated positions. It goes in once one real round has been watched on the tracking page.
-- **The till (POS)** — one real sale has not yet been confirmed since the database fix.
-- **Card payments** — the site takes "cash at the van" orders; card payment at checkout is not offered.
-- **Stock, finance, loyalty, AI assistant** — screens exist but have no database behind them on the live site.
+## Left out of the narration until proven on the live site
+- **Live van tracking** — only tested with simulated positions. It appears in the menu on screen but is not
+  talked about. One real round with the Driver screen and it goes in as its own scene.
+- **Stock, finance, team, fleet, suppliers, automations, AI assistant** — visible in the menu sweep, not named,
+  because their database tables have not been created on the live site yet.
+- **Card payments at checkout** — the site takes "cash at the van" orders.
+
+## Shown on the strength of tests on a copy of the site (owner to try once for real before the video is public)
+- A stop order end to end, a closure, the till completing a sale, the kitchen screen, hygiene records.
 
 ## Music
-None in the first preview. A real, licensed track supplied by the owner can be added; otherwise it stays voice-only.
+An original bed generated for this video (124 bpm, simple drums, bass and chords). It can be swapped for a
+licensed track the owner supplies, or removed.

@@ -9,6 +9,10 @@
 | Owners edit their own menu, prices and weekly stops | Dashboard → Menu and Schedule (how Howe and Co's own menu and stops were entered) | verified |
 | 14-day free trial, no card needed | lib/subscriptionConfig.ts (FOODTAXI_TRIAL_DAYS = 14), live homepage | verified |
 | £19.99 a month | lib/subscriptionConfig.ts, live homepage | verified |
-| Works for takeaways/restaurants (collection from one address) | Not yet tested end to end for a business with no stops | UNVERIFIED — not used until tested |
+| Works for takeaways (collection from one address) | Browser-tested 5 Dec on a copy with every stop removed: menu, basket and order all work. The page wording is still van-flavoured ("Cash at van", "No stops are scheduled") | verified in test; wording to improve before selling to restaurants |
+| Food hygiene management is included free | Owner's instruction, 5 Dec. Hygiene is part of the one £19.99 plan; its tables are in the first database migration | owner-confirmed |
+| Kitchen screen totals what to cook | Dashboard → Kitchen, browser-tested with the demo order | verified in test |
+| Built-in till | Dashboard → POS, a sale completed in the test copy; on the live homepage as "POS & Kitchen Display". No confirmed sale on live since the orders-table fix | verified in test; owner to confirm with one real sale |
+| WhatsApp ordering, events, sales figures | Dashboard → WhatsApp (set up on request), /van/events, Dashboard → Analytics; WhatsApp ordering is listed on the live homepage plan | named only; owner-published claims |
+| No setup fees, cancel anytime | Live homepage | verified |
 | Live van tracking | Simulated positions only | UNVERIFIED — not used |
-| Till / POS | No confirmed sale on live | UNVERIFIED — not used |
