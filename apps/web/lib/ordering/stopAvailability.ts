@@ -32,7 +32,7 @@ export function stopOrderState(input: {
   const { accepts, closed, date, today, nowMinutes, arrive, depart, liveStatus } = input
   if (date < today) return blocked('date_passed', 'Ordering Closed', 'That collection date has passed.')
   if (closed) return blocked('closed_day', 'Closed', `We are closed on ${longDate(date)}.`)
-  if (!accepts) return blocked('ordering_off', 'Ordering Closed', 'Online ordering is currently closed for this van.')
+  if (!accepts) return blocked('ordering_off', 'Busy · paused', 'The van is very busy, so online orders are paused for now. You can still order at the van.')
   const lastDay = addDays(today, ORDER_WINDOW_DAYS - 1)
   if (date > lastDay) return blocked('not_open_yet', 'Not open yet', `Ordering for ${longDate(date)} opens on ${longDate(addDays(date, -(ORDER_WINDOW_DAYS - 1)))}.`)
 

@@ -50,7 +50,7 @@ function VanPause({ van, showName, dark }: { van: { id: string; name: string }; 
   if (state.paused) {
     return (
       <div style={{ background: '#fef2f2', border: '2px solid #ef4444', borderRadius: 14, padding: 14 }}>
-        <div style={{ fontWeight: 900, fontSize: 16, color: '#b91c1c' }}>⏸ {name}Online orders PAUSED</div>
+        <div style={{ fontWeight: 900, fontSize: 16, color: '#b91c1c' }}>⏸️ {name}Online orders PAUSED</div>
         <div style={{ fontSize: 13, color: '#7f1d1d', marginTop: 3, lineHeight: 1.45 }}>
           {state.resumeAt
             ? <>Back on automatically at <b>{clock(state.resumeAt)}</b> (in {minsLeft} min). Customers see that you're busy.</>
@@ -76,7 +76,7 @@ function VanPause({ van, showName, dark }: { van: { id: string; name: string }; 
         {CHOICES.map(c => (
           <button key={c.label} disabled={busy} onClick={() => set(true, c.minutes)}
             style={{ padding: '12px 8px', borderRadius: 10, border: '1px solid #fca5a5', background: dark ? 'rgba(239,68,68,0.12)' : '#fff1f2', color: dark ? '#fca5a5' : '#b91c1c', fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
-            ⏸ {c.label}
+            ⏸️ {c.label}
           </button>
         ))}
       </div>
