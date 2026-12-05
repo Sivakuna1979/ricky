@@ -42,7 +42,7 @@ const STATS = [
 const HOW = [
   { n: '01', title: 'Enter your location',  desc: 'Search by postcode or town to instantly see every mobile food van near you, live on the map.', icon: '📍', color: '#3b82f6' },
   { n: '02', title: 'Track in real time',   desc: 'See live GPS positions, estimated arrival times, opening hours and menus before you leave.',    icon: '🗺️', color: '#f97316' },
-  { n: '03', title: 'Order & collect',      desc: 'Order ahead online, pay securely, and pick up when ready — no queuing, no waiting.',             icon: '🛒', color: '#10b981' },
+  { n: '03', title: 'Order & collect',      desc: 'Order ahead online, pay at the van, and pick up when it\'s ready — no queuing, no waiting.',             icon: '🛒', color: '#10b981' },
 ]
 
 const PRICING = [
@@ -277,7 +277,7 @@ function SectionEvents() {
               ['📋', 'Custom menus for any dietary requirement'],
               ['📍', 'Live GPS tracking on your event day'],
               ['24h', 'Response within 24 hours of your request'],
-              ['⭐', '200+ events successfully catered'],
+              ['⭐', 'Free to ask — no obligation to book'],
             ].map(([icon,text])=>(
               <div key={text} style={{ display:'flex', alignItems:'center', gap:12 }}>
                 <div style={{ width:36, height:36, borderRadius:10, background:'rgba(249,115,22,0.12)', border:'1px solid rgba(249,115,22,0.25)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:16, flexShrink:0 }}>{icon}</div>

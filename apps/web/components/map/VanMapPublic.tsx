@@ -36,6 +36,7 @@ interface Props {
   centerLng?: number
   searchLabel?: string
   showCards?: boolean
+  initialType?: string
 }
 
 /* ─── Constants ──────────────────────────────────────────────────── */
@@ -169,7 +170,7 @@ const MAP_CSS = `
 `
 
 /* ─── Main Component ─────────────────────────────────────────────── */
-export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel, showCards=false }: Props) {
+export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel, showCards=false, initialType='' }: Props) {
   const mapRef       = useRef<any>(null)
   const mapElRef     = useRef<HTMLDivElement>(null)
   const gMarkers     = useRef<any[]>([])
@@ -194,7 +195,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
   const [locError, setLocError]         = useState('')
   const [showFoodTaxi, setShowFoodTaxi] = useState(true)
   const [showGoogle, setShowGoogle]     = useState(true)
-  const [typeFilters, setTypeFilters]   = useState<Set<string>>(new Set())
+  const [typeFilters, setTypeFilters]   = useState<Set<string>>(() => new Set(initialType ? [initialType] : []))
 
   const toggleType = (key: string) => setTypeFilters(prev => {
     const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n
@@ -242,6 +243,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
   useEffect(() => {
     if (mapRef.current || !mapElRef.current) return
     import('leaflet').then((L) => {
+      if (mapRef.current || (mapElRef.current as any)?._leaflet_id) return
       LRef.current = L
       delete (L.Icon.Default.prototype as any)._getIconUrl
       L.Icon.Default.mergeOptions({
@@ -326,6 +328,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
     const userPos = userPosRef.current
     foodTaxiVans.forEach(v => {
       if (!v.lat||!v.lng) return
+      if (typeFilters.size>0 && !typeFilters.has(v.van_type)) return
       const color = v.isLive?COLOR_LIVE:COLOR_FT
       const icon  = L.divIcon({ className:'', html:pinHtml('🚐',color,40,v.isLive?'ft-pin-live':''), iconSize:[40,40], iconAnchor:[20,40], popupAnchor:[0,-40] })
       const dist  = userPos?haversine(userPos.lat,userPos.lng,v.lat,v.lng):null
@@ -344,7 +347,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
       // Above the Google pins, so a FoodTaxi business is never hidden behind one.
       ftMarkers.current.push(L.marker([v.lat,v.lng],{icon, zIndexOffset:1000}).addTo(mapRef.current).bindPopup(popup,{ maxWidth:270 }))
     })
-  }, [foodTaxiVans, showFoodTaxi]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [foodTaxiVans, showFoodTaxi, typeFilters]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── Sorted cards ───────────────────────────────────────────── */
   // Use search center for distances when provided; fall back to GPS position
@@ -436,6 +439,7 @@ export function VanMapPublic({ height='500px', centerLat, centerLng, searchLabel
             @media(max-width:520px){.ft-biz-card .ft-biz-cta{flex:1 0 100%!important;text-align:center}}
           ` }} />
           {[...ftBizList]
+            .filter((b: any) => typeFilters.size === 0 || typeFilters.has(b.business_type))
             .sort((a: any, b: any) => {
               if (!distRef) return 0
               const da = a.lat != null ? haversine(distRef.lat, distRef.lng, a.lat, a.lng) : 1e9

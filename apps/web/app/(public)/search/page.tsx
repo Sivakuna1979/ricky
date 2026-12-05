@@ -44,6 +44,7 @@ async function geocode(q: string): Promise<{ lat: number; lng: number; display_n
 
 export default async function SearchPage({ searchParams }: { searchParams: any }) {
   const postcode = searchParams?.postcode?.trim() ?? ''
+  const typeParam = typeof searchParams?.type === 'string' && /^[a-z_]{2,30}$/.test(searchParams.type) ? searchParams.type : ''
   const latParam = parseFloat(searchParams?.lat ?? '')
   const lngParam = parseFloat(searchParams?.lng ?? '')
 
@@ -91,6 +92,7 @@ export default async function SearchPage({ searchParams }: { searchParams: any }
               initialPostcode={boxText}
               initialLat={fromDevice ? geoLat : undefined}
               initialLng={fromDevice ? geoLng : undefined}
+              initialType={typeParam}
             />
           </div>
         </section>
@@ -104,6 +106,7 @@ export default async function SearchPage({ searchParams }: { searchParams: any }
               centerLng={geoLng}
               searchLabel={label}
               showCards={true}
+              initialType={typeParam}
             />
 
             {/* Register nudge */}
@@ -137,7 +140,7 @@ export default async function SearchPage({ searchParams }: { searchParams: any }
             <p style={{ fontSize: 13, color: 'rgba(255,255,255,.3)', textAlign: 'center', marginBottom: 20 }}>
               📍 Detecting your location — food businesses near you will appear automatically.
             </p>
-            <VanMapPublic height="560px" showCards={true} />
+            <VanMapPublic height="560px" showCards={true} initialType={typeParam} />
             <div style={{ marginTop: 16, textAlign: 'center' }}>
               <p style={{ fontSize: 13, color: 'rgba(255,255,255,.25)' }}>Or search by postcode or town above — e.g. KT9 2AN, Chessington, Manchester</p>
             </div>

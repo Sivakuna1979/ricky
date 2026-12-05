@@ -57,7 +57,7 @@ function ApplyModal({ event, onClose, onSubmit }) {
 
         <div style={{ background: '#f9fafb', borderRadius: 10, padding: 12, marginBottom: 16, fontSize: 13, color: '#444' }}>
           <b>{event.event_type ? (EVENT_TYPE_EMOJI[event.event_type] || '🎪') + ' ' + event.event_type : '🎪 Event'}</b>
-          <div style={{ marginTop: 4, color: '#888' }}>{event.event_date} · {event.event_location || 'Location on request'}</div>
+          <div style={{ marginTop: 4, color: '#888' }}>{event.event_date ? new Date(event.event_date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''} · {event.event_location || 'Location on request'}</div>
         </div>
 
         {[['Your Name', 'van_owner_name', 'text', 'Full name'], ['Email Address *', 'van_owner_email', 'email', 'your@email.com'], ['Business / Van Name', 'business_name', 'text', 'e.g. Dave\'s Chippy Van']].map(([lbl, key, type, ph]) => (
@@ -303,7 +303,7 @@ export default function VanEventsPage() {
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px,1fr))', gap: '6px 16px', fontSize: 13, color: '#555', marginBottom: 12 }}>
-                    <div>📅 <b>{opp.event_date}</b> {daysUntil > 0 ? `(${daysUntil}d away)` : ''}</div>
+                    <div>📅 <b>{new Date(opp.event_date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b> {opp.date_unconfirmed ? '(date to be confirmed)' : daysUntil > 0 ? `(${daysUntil} days away)` : ''}</div>
                     {opp.event_time && <div>🕐 {opp.event_time}</div>}
                     {opp.event_location && <div>📍 {opp.event_location}</div>}
                     {opp.distance_miles != null && <div style={{ color: '#312e81', fontWeight: 700 }}>🚐 {opp.distance_miles} miles away</div>}

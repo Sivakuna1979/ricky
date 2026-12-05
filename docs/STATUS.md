@@ -169,7 +169,7 @@ Owner's spec: "FOODTAXI — MANUAL CLOSURE MANAGEMENT & ORDER AT EACH STOP". Bui
 
 **Tests (2026-12-05, 00:10).** 37 new unit tests (218 in total, all pass). Browser tests against a stand-in database, all passing on the final build: closures + stop ordering, the owner's 16 scenarios, 75 checks (`closure-test.js`); phone menu, 23 checks; live GPS tracking regression, 62 checks; Driver screen, 22 checks; no script errors on 28 pages; clean production build. One real bug found and fixed by the tests: after an order was refused for a just-closed day, the day picker at checkout did not show that day as CLOSED until the next refresh. **Not tested: a real phone, and the live database** (the closures table exists there but no closure has been made on it yet).
 
-**Owner approved publishing (2026-12-04, 23:36) and ran `20240067_van_closures.sql` on live (23:38, "Success. No rows returned").** Pushed to `main` 2026-12-05 00:1x. **Still to do: confirm on the live site once Vercel's daily limit lifts** (the push is waiting; Vercel does not retry by itself, so a further push or a redeploy is needed then).
+**Owner approved publishing (2026-12-04, 23:36) and ran `20240067_van_closures.sql` on live (23:38, "Success. No rows returned").** Pushed to `main` 2026-12-05 00:25 (merged with the other session's "Customer walkthrough fixes", dd4000c: one overlapping file, `VanProfileClient.tsx`, resolved by hand keeping both — their past-time slot filter now lives in the shared `genSlots`, and a stop that can still take orders with no timed slot left offers "as soon as the van arrives". The automatic merge of `app/api/orders/guest/route.ts` left a reference to a variable my change had removed (`todayIso`), which would have failed every timed order; fixed and covered by the browser test, which was rerun in full on the merged build). **Still to do: confirm on the live site once Vercel's daily limit lifts** (the push is waiting; Vercel does not retry by itself, so a further push or a redeploy is needed then).
 
 ## Phone menu, and pages redrawing after load (2026-12-04, late — built, not yet published)
 
@@ -204,3 +204,19 @@ Owner's spec: "FOODTAXI — MANUAL CLOSURE MANAGEMENT & ORDER AT EACH STOP". Bui
 - `ANTHROPIC_API_KEY` not yet added as a GitHub Actions secret (the eval CI job no-ops without it).
 - Flyer copy still shouldn't claim: hardwired tracker, SMS "nearby" alerts, or AI chat — none of these are built yet (see item 5).
 - Steps 2–7 of the new priority plan not started (Step 7 — push-based "van approaching" alerts — is the closest match to the SMS flyer claim, once its turn comes).
+
+### 2026-12-05 — Customer walkthrough fixes (session 01QnokSm)
+Re-checked every customer-side finding against the latest main and the live site before fixing. Order tracking was already fixed (owner ran migration 20240066). Fixed in one batch:
+- **QR codes**: `/qr/<code>` (the URL printed on every generated QR) did not exist → 404. Added the route; scans now go to `/van/<business slug>` (board/stop context kept). `/api/qr/<code>` shares the same handler.
+- **Hydration errors (home, /events, dashboards)**: inline `<style>{`…`}</style>` blocks containing quotes were escaped differently on server and browser. All 22 now use `dangerouslySetInnerHTML` (static CSS only). Rule: never put CSS with quotes in `<style>{…}</style>`.
+- Home "Popular Vans" and VanCard link to the business slug (dead links gone); sitemap lists vans (bad `status=active` filter) and no double slashes in sitemap/robots.
+- `/search?type=pizza` now applies the type (dropdown, map pins and cards).
+- Menu board fits a 390px phone.
+- Past pickup times are no longer offered today, and the server refuses a time already passed.
+- Unknown `/van/<slug>` returns a real 404; `/api/orders/<bad id>` 404 not 500; feedback page says "couldn't find that order".
+- Order-status board shows new (pending/accepted) orders under Preparing (last 18h only).
+- Van-owner events page: admin research notes ("Source:", "placeholder") stripped in the API; dates readable.
+- Login honours `?next=`; build tag removed. Sign-up signs straight in. Account reorder/favourite links use the business slug. Receipts show "To pay on collection" when unpaid; "Back to Till" only on POS receipts.
+- Checkout pre-fills a signed-in customer's name. Removed the unsupported "5-7 minutes" and "200+ events catered" claims; "pay securely" → "pay at the van".
+- **Open (owner decision)**: the WhatsApp order button logs an order on the dashboard even if the customer never sends the message.
+- **Open (data)**: demo van is named "Demo Chippy Van" on one screen and "Demo Fish & Chips Van" on another (vans.name vs businesses.name).

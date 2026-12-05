@@ -1,76 +1,47 @@
+// @ts-nocheck
 import Link from 'next/link'
-import Image from 'next/image'
-import type { Van } from '@/types/database'
-import { VanTypeBadge } from './VanTypeBadge'
-import { TrackingBadge } from './TrackingBadge'
+import { VAN_TYPES } from '@/lib/utils/constants'
 
+// Inline styles (the app has no Tailwind build, so class names did nothing here).
+// Links to the BUSINESS page — /van/<business slug> — which is what the public van
+// page looks up; the van's own slug led to "Van not found".
 interface VanCardProps {
-  van: Van & {
-    businesses?: { name: string; food_hygiene_rating?: number | null }
-    reviews?: { rating: number }[]
-  }
+  van: any
+}
+
+const EMOJI: Record<string, string> = {
+  fish_and_chips: '🐟', burger: '🍔', coffee: '☕', ice_cream: '🍦', pizza: '🍕',
+  dessert: '🍰', street_food: '🌮', catering_trailer: '🚚', kebab: '🥙', bakery: '🥖', other: '🚐',
 }
 
 export function VanCard({ van }: VanCardProps) {
-  const avgRating = van.reviews?.length
-    ? (van.reviews.reduce((s, r) => s + r.rating, 0) / van.reviews.length).toFixed(1)
-    : null
+  const biz = van.businesses ?? {}
+  if (!biz.slug) return null
+  const ratings = (van.reviews ?? []).map((r: any) => Number(r.rating)).filter((n: number) => n > 0)
+  const avg = ratings.length ? (ratings.reduce((a: number, b: number) => a + b, 0) / ratings.length).toFixed(1) : null
+  const typeLabel = VAN_TYPES.find((t: any) => t.value === van.van_type)?.label ?? 'Food van'
+  const logo = (van.brand?.logo && !String(van.brand.logo).startsWith('data:')) ? van.brand.logo : `/api/van-logo/${biz.slug}`
 
   return (
-    <Link href={`/van/${van.slug}`} className="group block">
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
-        {/* Image */}
-        <div className="relative h-48 bg-gray-100">
-          {van.profile_image_url ? (
-            <Image src={van.profile_image_url} alt={van.name} fill className="object-cover" />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-6xl">
-              {vanTypeEmoji(van.van_type)}
-            </div>
-          )}
-          <div className="absolute top-3 left-3">
-            <TrackingBadge status={van.tracking_status} />
+    <Link href={`/van/${biz.slug}`} style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
+      <div style={{ background: '#0d1427', border: '1px solid #1e2a45', borderRadius: 16, padding: 14, display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
+        <div style={{ width: 56, height: 56, borderRadius: 12, overflow: 'hidden', flexShrink: 0, background: '#111a33', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logo} alt="" width={56} height={56} style={{ width: 56, height: 56, objectFit: 'cover' }} />
+        </div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ color: '#fff', fontWeight: 800, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{biz.name ?? van.name}</div>
+          <div style={{ color: '#9ca3af', fontSize: 12, marginTop: 2 }}>
+            {EMOJI[van.van_type] ?? '🚐'} {typeLabel}{biz.city ? ` · ${biz.city}` : ''}
           </div>
-          {van.businesses?.food_hygiene_rating != null && (
-            <div className="absolute top-3 right-3 bg-white rounded-lg px-2 py-1 text-xs font-bold text-green-700">
-              ⭐ {van.businesses.food_hygiene_rating}/5 Hygiene
+          {(avg || biz.food_hygiene_rating != null) && (
+            <div style={{ color: '#fbbf24', fontSize: 12, marginTop: 4, fontWeight: 700 }}>
+              {avg ? `⭐ ${avg}` : ''}{avg && biz.food_hygiene_rating != null ? ' · ' : ''}{biz.food_hygiene_rating != null ? `Hygiene ${biz.food_hygiene_rating}/5` : ''}
             </div>
           )}
         </div>
-
-        {/* Info */}
-        <div className="p-4">
-          <div className="flex items-start justify-between">
-            <div>
-              <h3 className="font-semibold text-gray-900 group-hover:text-brand-500 transition-colors">{van.name}</h3>
-              {van.businesses?.name && (
-                <p className="text-sm text-gray-500">{van.businesses.name}</p>
-              )}
-            </div>
-            {avgRating && (
-              <span className="text-sm font-medium text-gray-700">⭐ {avgRating}</span>
-            )}
-          </div>
-          <div className="mt-3">
-            <VanTypeBadge type={van.van_type} />
-          </div>
-        </div>
+        <span style={{ color: '#f97316', fontWeight: 800, fontSize: 18, flexShrink: 0 }}>›</span>
       </div>
     </Link>
   )
-}
-
-function vanTypeEmoji(type: string): string {
-  const map: Record<string, string> = {
-    fish_and_chips: '🐟',
-    burger: '🍔',
-    coffee: '☕',
-    ice_cream: '🍦',
-    pizza: '🍕',
-    dessert: '🍰',
-    street_food: '🍜',
-    catering_trailer: '🚚',
-    other: '🚐',
-  }
-  return map[type] ?? '🚐'
 }

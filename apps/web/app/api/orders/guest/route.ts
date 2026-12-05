@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { londonNow } from '@/lib/tracking/londonTime'
 import { validateStopOrder } from '@/lib/ordering/validateStopOrder'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, createClient } from '@/lib/supabase/server'
@@ -206,6 +207,20 @@ export async function POST(req: NextRequest) {
     const resolvedServiceDate = stopCheck.serviceDate
     // Store the stop's own name from the schedule, not whatever text the page sent.
     const resolvedPickupLocation = stopCheck.stop?.location_name ?? pickup_location ?? null
+
+    // A scheduled pickup time for today that has already passed (a page left
+    // open for hours) is refused, so the van never gets an order for a time
+    // that's gone. Times are UK local, as shown on the van page.
+    const tm = typeof pickup_time === 'string' ? pickup_time.trim().toLowerCase().match(/^(\d{1,2}):(\d{2})\s*(am|pm)$/) : null
+    // ("Today" is the UK date — the same one the stop check above used.)
+    if (tm && resolvedServiceDate === londonNow().date) {
+      let h = Number(tm[1]) % 12; if (tm[3] === 'pm') h += 12
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())
+      const nowMin = Number(parts.find(p => p.type === 'hour')?.value) * 60 + Number(parts.find(p => p.type === 'minute')?.value)
+      if (h * 60 + Number(tm[2]) < nowMin - 5) {
+        return NextResponse.json({ error: 'That collection time has already passed — please pick a later time.' }, { status: 400 })
+      }
+    }
 
     // Try with guest columns first, fall back to notes-only.
     // order_number is left unset so the DB trigger fills it in (daily-reset

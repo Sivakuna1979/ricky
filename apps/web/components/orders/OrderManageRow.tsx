@@ -115,7 +115,7 @@ export function OrderManageRow({ order, vanName, isLast, isSuperAdmin }: any) {
             {order.guest_phone && <a href={`tel:${order.guest_phone}`} style={{ fontSize:13, color:'#2563eb', textDecoration:'none', fontWeight:600 }}>📞 {order.guest_phone}</a>}
             {order.pickup_location && <div style={{ fontSize:13, color:'#ea580c', fontWeight:600 }}>📍 Collection stop: {order.pickup_location}{order.collection?.village ? `, ${order.collection.village}` : ''}</div>}
             {order.collection && collectionText(order.collection) && <div data-testid="order-collection" style={{ fontSize:13, color:'#111', fontWeight:600 }}>🗓 {collectionText(order.collection)}</div>}
-            {order.pickup_time && <div style={{ fontSize:12, color:'#666' }}>⏰ Customer collecting about {order.pickup_time}</div>}
+            {order.pickup_time && <div style={{ fontSize:12, color:'#666' }}>⏰ {/^\d/.test(String(order.pickup_time)) ? `Customer collecting about ${order.pickup_time}` : `Customer collecting ${order.pickup_time}`}</div>}
             {order.notes && <div style={{ fontSize:12, color:'#666', fontStyle:'italic' }}>📝 {order.notes}</div>}
           </div>
 

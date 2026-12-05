@@ -1,6 +1,7 @@
 import { MetadataRoute } from 'next'
 
-const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://food-taxi.vercel.app'
+// NEXT_PUBLIC_APP_URL is set with a trailing slash, which gave "https://thefoodtaxi.com//search".
+const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.thefoodtaxi.com').replace(/\/+$/, '')
 
 export default function robots(): MetadataRoute.Robots {
   return {

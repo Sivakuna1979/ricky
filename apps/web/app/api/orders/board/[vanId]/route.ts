@@ -12,14 +12,18 @@ export async function GET(_req: NextRequest, { params }: { params: { vanId: stri
     .from('orders')
     .select('id, order_number, guest_name, status, created_at')
     .eq('van_id', params.vanId)
-    .in('status', ['preparing', 'ready'])
+    // A just-placed order (pending/accepted) shows under "Preparing" too, so
+    // the customer sees their number straight away. Only the last 18 hours,
+    // so forgotten old orders never clog the board.
+    .in('status', ['pending', 'accepted', 'preparing', 'ready'])
+    .gte('created_at', new Date(Date.now() - 18 * 3600000).toISOString())
     .order('created_at', { ascending: true })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   const orders = data ?? []
   return NextResponse.json({
-    preparing: orders.filter(o => o.status === 'preparing'),
+    preparing: orders.filter(o => o.status !== 'ready'),
     ready: orders.filter(o => o.status === 'ready'),
   })
 }

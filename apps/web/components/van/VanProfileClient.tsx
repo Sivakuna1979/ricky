@@ -7,6 +7,7 @@ import { LiveRouteTracker } from '@/components/map/LiveRouteTracker'
 import { LiveStatusBadge } from '@/components/van/LiveStatusBadge'
 import { sortCategories } from '@/lib/categoryOrder'
 import { pushSupported, subscribeToVanArrival } from '@/lib/push/client'
+import { createClient as createBrowserSupabase } from '@/lib/supabase/client'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const TYPE_EMOJI: Record<string, string> = {
@@ -17,13 +18,19 @@ const TYPE_EMOJI: Record<string, string> = {
 
 // 10-minute collection slots across a stop's window — always at least the
 // arrival time, so short stops (15–20 min) still offer a choice.
-function genSlots(stop: any): string[] {
+// For today, times that have already gone are never offered (10 minutes to
+// prepare), so the list can come back empty for a stop that is nearly over.
+function genSlots(stop: any, isToday = false): string[] {
   const slots: string[] = []
   const [ah, am] = String(stop.arrival_time ?? '').split(':').map(Number)
   const [dh, dm] = String(stop.departure_time ?? stop.arrival_time ?? '').split(':').map(Number)
   if (Number.isNaN(ah)) return slots
   let cur = ah * 60 + (am || 0)
   const end = Number.isNaN(dh) ? cur : dh * 60 + (dm || 0)
+  if (isToday) {
+    const now = new Date(); const earliest = now.getHours() * 60 + now.getMinutes() + 10
+    while (cur < earliest) cur += 10
+  }
   while (cur <= end && slots.length < 12) {
     const h = Math.floor(cur / 60), m = cur % 60
     slots.push(`${h > 12 ? h - 12 : h === 0 ? 12 : h}:${m.toString().padStart(2, '0')}${h >= 12 ? 'pm' : 'am'}`)
@@ -54,6 +61,15 @@ export default function VanProfileClient({ slug }: { slug: string }) {
   const [cart, setCart]           = useState<Record<string, number>>({})
   const [view, setView]           = useState<'menu'|'checkout'|'done'>('menu')
   const [form, setForm]           = useState({ name:'', phone:'', notes:'' })
+  // Signed-in customer: fill in their name so they don't type it every time.
+  useEffect(() => {
+    createBrowserSupabase().auth.getUser().then(({ data }) => {
+      const u = data?.user
+      const name = u?.user_metadata?.full_name
+      const phone = u?.user_metadata?.phone || u?.phone
+      if (name || phone) setForm(f => ({ ...f, name: f.name || name || '', phone: f.phone || phone || '' }))
+    }).catch(() => {})
+  }, [])
   const [pickupStop, setPickupStop] = useState<any>(null)
   const [pickupTime, setPickupTime] = useState('')
   const [pickupDayOffset, setPickupDayOffset] = useState(0) // 0=today, 1=tomorrow, ...
@@ -111,6 +127,15 @@ export default function VanProfileClient({ slug }: { slug: string }) {
     return live ?? d.stops?.[stop.id] ?? { can: true, label: 'Order', message: '' }
   }
   const stopVillage = (stop: any) => String(stop?.notes ?? '').trim()
+  // Collection times to offer for a stop on a day. If every timed slot has
+  // gone but the stop can still take orders (the van is running late, or is
+  // there now), offer "as soon as the van arrives" rather than nothing.
+  const ASAP_AT_STOP = 'as soon as the van arrives'
+  const slotsFor = (d: any, stop: any): string[] => {
+    const timed = genSlots(stop, d?.offset === 0)
+    return timed.length ? timed : (stopState(d, stop).can ? [ASAP_AT_STOP] : [])
+  }
+  const timeText = (t: string) => (/^\d/.test(t) ? `collecting about ${t}` : t)
   const [placing, setPlacing]     = useState(false)
   const [attempted, setAttempted] = useState(false)
   const [orderNum, setOrderNum]   = useState('')
@@ -197,7 +222,7 @@ export default function VanProfileClient({ slug }: { slug: string }) {
     if (!day) return
     setPickupDayOffset(day.offset)
     const st = stopState(day, stop)
-    if (st.can) { setPickupStop(stop); setPickupTime(genSlots(stop)[0] ?? ''); setStopError('') }
+    if (st.can) { setPickupStop(stop); setPickupTime(slotsFor(day, stop)[0] ?? ''); setStopError('') }
     else setStopError(`${stop.location_name}: ${st.message || 'this stop cannot take orders right now.'} Please choose another stop.`)
     // Arriving from an "Order" link: take them straight to the menu.
     if (qrDate) setTimeout(() => document.getElementById('order-start')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400)
@@ -213,7 +238,7 @@ export default function VanProfileClient({ slug }: { slug: string }) {
     if (!st.can) { setStopError(`${stop.location_name}: ${st.message}`); return }
     setPickupDayOffset(day.offset)
     setPickupStop(stop)
-    setPickupTime(genSlots(stop)[0] ?? '')
+    setPickupTime(slotsFor(day, stop)[0] ?? '')
     setStopError('')
     track('order_for_stop', { business_id: data?.business?.id, van_id: data?.vans?.[0]?.id })
     setTimeout(() => document.getElementById('order-start')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
@@ -451,7 +476,7 @@ export default function VanProfileClient({ slug }: { slug: string }) {
       <div style={{ flex:1, minWidth:0 }}>
         <div style={{ fontSize:10, fontWeight:800, letterSpacing:0.6, color:'var(--accent, #fdba74)', textTransform:'uppercase' }}>Collection</div>
         <div style={{ fontSize:15, fontWeight:800, color:'#fff', overflowWrap:'anywhere' }}>{pickupStop.location_name}{stopVillage(pickupStop) ? `, ${stopVillage(pickupStop)}` : ''}</div>
-        <div style={{ fontSize:12, color:'#d1d5db', marginTop:2 }}>{collectDayText} — Scheduled {pickupStop.arrival_time}{pickupStop.departure_time ? `–${pickupStop.departure_time}` : ''}{pickupTime ? ` · collecting about ${pickupTime}` : ''}</div>
+        <div style={{ fontSize:12, color:'#d1d5db', marginTop:2 }}>{collectDayText} — Scheduled {pickupStop.arrival_time}{pickupStop.departure_time ? `–${pickupStop.departure_time}` : ''}{pickupTime ? ` · ${timeText(pickupTime)}` : ''}</div>
       </div>
       {opts.onChange && <button onClick={opts.onChange} style={{ flexShrink:0, padding:'8px 12px', borderRadius:10, border:'1px solid rgba(255,255,255,0.25)', background:'transparent', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>{opts.changeLabel ?? 'Change'}</button>}
     </div>
@@ -478,7 +503,7 @@ export default function VanProfileClient({ slug }: { slug: string }) {
       {placedOrderId && (
         <a href={`/order/${placedOrderId}`} style={{ width:'100%', maxWidth:340, display:'block', padding:'14px 20px', marginBottom:20, borderRadius:14, background:'#0d1427', border:'1px solid #1e2a45', color:'#fff', textDecoration:'none', textAlign:'center' }}>
           <div style={{ fontSize:14, fontWeight:800 }}>🚗 Check in when you're on your way</div>
-          <div style={{ fontSize:12, color:'#9ca3af', marginTop:3 }}>Orders take just 5-7 minutes — save this link, tap it as you're leaving</div>
+          <div style={{ fontSize:12, color:'#9ca3af', marginTop:3 }}>Save this link — tap it as you set off so the van can have your order ready</div>
         </a>
       )}
 
@@ -603,11 +628,11 @@ export default function VanProfileClient({ slug }: { slug: string }) {
                   <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
                     {!dayClosed(selectedPickupDay) && dayStops.map((stop: any) => {
                       const sel = pickupStop?.id === stop.id
-                      const slots = sel ? genSlots(stop) : []
+                      const slots = sel ? slotsFor(selectedPickupDay, stop) : []
                       const avail = stopState(selectedPickupDay, stop)
                       return (
                         <div key={stop.id} style={{ border: sel ? '1px solid var(--brand, #f97316)' : '1px solid #1e2a45', borderRadius:12, overflow:'hidden', opacity: avail.can ? 1 : 0.55 }}>
-                          <button disabled={!avail.can} title={avail.message} onClick={() => { setPickupStop(sel ? null : stop); setPickupTime(sel ? '' : (genSlots(stop)[0] ?? '')); setStopError('') }} style={{ width:'100%', padding:'12px 14px', background: sel ? 'color-mix(in srgb, var(--brand, #f97316) 12%, transparent)' : '#0d1427', border:'none', color:'#fff', textAlign:'left', cursor: avail.can ? 'pointer' : 'not-allowed', display:'flex', alignItems:'center', gap:10 }}>
+                          <button disabled={!avail.can} title={avail.message} onClick={() => { setPickupStop(sel ? null : stop); setPickupTime(sel ? '' : (slotsFor(selectedPickupDay, stop)[0] ?? '')); setStopError('') }} style={{ width:'100%', padding:'12px 14px', background: sel ? 'color-mix(in srgb, var(--brand, #f97316) 12%, transparent)' : '#0d1427', border:'none', color:'#fff', textAlign:'left', cursor: avail.can ? 'pointer' : 'not-allowed', display:'flex', alignItems:'center', gap:10 }}>
                             <div style={{ width:20, height:20, borderRadius:'50%', border:`2px solid ${sel ? 'var(--brand, #f97316)' : '#374151'}`, background: sel ? 'var(--brand, #f97316)' : 'transparent', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center' }}>
                               {sel && <div style={{ width:8, height:8, borderRadius:'50%', background:'#fff' }} />}
                             </div>
