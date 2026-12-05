@@ -33,7 +33,7 @@ export function StopAlertBell({ stop, businessId, vanId, vanName }: { stop: { sc
     <>
       <button onClick={() => setOpen(true)} aria-label={on ? `Alerts on for ${stop.name}` : `Alert me when the van comes to ${stop.name}`}
         style={{ background: on ? 'rgba(249,115,22,0.18)' : 'none', border: on ? '1px solid rgba(249,115,22,0.5)' : 'none', borderRadius: 99, cursor: 'pointer', fontSize: 14, padding: '3px 6px', lineHeight: 1, flexShrink: 0 }}>
-        {on ? '🔔' : '🔕'}
+        {on ? '🔔✓' : '🔔'}
       </button>
       {open && <AlertSheet stop={stop} businessId={businessId} vanId={vanId} vanName={vanName} on={on} onClose={() => setOpen(false)} onChange={setOn} />}
     </>
