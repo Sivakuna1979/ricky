@@ -31,9 +31,12 @@ function publicRouteFromSession(session: any) {
   }))
 }
 
+import { orderingPause, resumeIfExpired } from '@/lib/ordering/pause'
+
 export async function getVanLiveStatus(admin: any, van: { id: string; tracking_status?: string; accepts_online_orders?: boolean }) {
   // UK time, not the server's (UTC): in summer the two differ by an hour, and
   // around midnight by a day.
+  await resumeIfExpired(admin, van)
   const london = londonNow()
   const todayIso = london.date
   const dow = london.dow
@@ -92,7 +95,8 @@ export async function getVanLiveStatus(admin: any, van: { id: string; tracking_s
 
   return {
     tradingStatus,
-    orderingOpen: van.accepts_online_orders !== false,
+    orderingOpen: !orderingPause(van).paused,
+    orderingResumeAt: orderingPause(van).resumeAt,
     currentStop,
     nextStop,
     stopSource,

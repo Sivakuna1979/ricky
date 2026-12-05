@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { z } from 'zod'
 
 const orderSchema = z.object({
@@ -19,6 +19,7 @@ const orderSchema = z.object({
   collection_time: z.string().optional(),
 })
 
+import { orderingPause, pausedMessage } from '@/lib/ordering/pause'
 export async function POST(req: NextRequest) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -30,6 +31,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
   }
   const { van_id, stop_id, payment_method, items, notes, collection_time } = parsed.data
+
+  // Same rule as guest checkout: a paused (busy) or inactive van takes no online orders.
+  {
+    const admin = await createAdminClient()
+    const { data: vanRow } = await admin.from('vans').select('id, accepts_online_orders, is_active, brand').eq('id', van_id).maybeSingle()
+    if (!vanRow || vanRow.is_active === false) return NextResponse.json({ error: 'This van is not currently available for online ordering.' }, { status: 409 })
+    const pause = orderingPause(vanRow)
+    if (pause.paused) return NextResponse.json({ error: pausedMessage(pause), code: 'ORDERS_PAUSED', resumeAt: pause.resumeAt }, { status: 409 })
+  }
 
   // Get customer record
   const { data: userData } = await supabase.from('users').select('id').eq('auth_id', user.id).single()

@@ -11,6 +11,7 @@ import { closureOn, publicClosure } from '@/lib/closures/closures'
 import { loadClosures } from '@/lib/closures/store'
 import { stopOrderState } from '@/lib/ordering/stopAvailability'
 
+import { acceptsOnline } from '@/lib/ordering/pause'
 export async function buildTrackingSnapshot(admin: any, slug: string, opts: { date?: string | null; lite?: boolean; now?: Date } = {}) {
   const nowDate = opts.now ?? new Date()
   const london = londonNow(nowDate)
@@ -83,7 +84,7 @@ export async function buildTrackingSnapshot(admin: any, slug: string, opts: { da
   if (isToday && !sessionRunning && !closure) stops = withScheduleClock(stops, london.minutes)
 
   // Can each stop take an order? The same rule checkout applies on the server.
-  const accepts = van.accepts_online_orders !== false && van.is_active !== false
+  const accepts = acceptsOnline(van)
   stops = stops.map(s => ({
     ...s,
     order: s.scheduleId

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useWakeLock } from '@/lib/useWakeLock'
 import { MobileNav } from '@/components/dashboard/MobileNav'
+import { OrderingPauseControl } from '@/components/ordering/OrderingPauseControl'
 
 const NAV = [
   { icon: '📊', label: 'Dashboard', href: '/dashboard' },
@@ -162,6 +163,7 @@ export default function KitchenDisplayPage() {
             ) : (
               <>
                 <h1 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 16px', color: '#111' }}>🍳 Kitchen — {van?.name} <span style={{ fontSize: 14, fontWeight: 600, color: '#888' }}>({orders.length} to make)</span></h1>
+                {van && <OrderingPauseControl vans={[{ id: van.id, name: van.name }]} />}
 
                 {prepSummary.length > 0 && (
                   <div style={{ background: '#111827', borderRadius: 16, padding: '16px 18px', marginBottom: 18 }}>

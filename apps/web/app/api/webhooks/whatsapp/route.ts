@@ -23,6 +23,7 @@ const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 1
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 // AI replies can take a while — never let the platform kill us mid-order.
+import { orderingPause, resumeClock, resumeIfExpired } from '@/lib/ordering/pause'
 export const maxDuration = 300
 
 export async function GET(req: NextRequest) {
@@ -491,6 +492,19 @@ async function handleMessage(admin: any, channel: any, msg: any, profileName: st
 
     // ---- New order ----
     if (parsed.action === 'order' && parsed.items?.length) {
+      // Busy — online orders paused: tell the customer instead of taking it.
+      {
+        const { data: vanState } = await admin.from('vans').select('id, accepts_online_orders, is_active, brand').eq('id', vanId).maybeSingle()
+        const pause = orderingPause(vanState)
+        if (pause.expired) await resumeIfExpired(admin, vanState)
+        if (pause.paused) {
+          await admin.from('whatsapp_messages').update({ outcome: 'orders_paused' }).eq('id', msg.id)
+          const at = resumeClock(pause.resumeAt)
+          const r = await sendWhatsApp(channel, from, `Sorry${knownName ? `, ${String(knownName).split(' ')[0]}` : ''} — ${van.name} is very busy right now, so we've paused new orders${at ? ` until ${at}` : ' for a little while'}. Please message us again then, or order at the van. 🙏`)
+          await recordSendResult(admin, msg.id, r)
+          return
+        }
+      }
       const items = parsed.items.map((i: any) => {
         const match = resolveMenuItem(menu ?? [], i)
         return {

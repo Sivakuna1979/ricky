@@ -254,3 +254,9 @@ Re-checked every customer-side finding against the latest main and the live site
 - Found while filming the full demo. Both dashboards did `useEffect(load, [])` where `load()` returns a promise;
   React treats a returned value as the clean-up function and called the promise on tab switch → "n is not a
   function" and the page crashed. Now `useEffect(() => { load() }, [])` (4 places). Checked on the test copy: both tabs open.
+
+## Busy button — pause online orders (per van)
+- One tap on Dashboard home, Orders and Kitchen: pause for 15 min / 30 min / 1 hour / until turned back on. Timed pauses switch back on by themselves.
+- Stored as `vans.accepts_online_orders = false` + `vans.brand.ordersResumeAt` (no migration). Logic in `lib/ordering/pause.ts`; owner route `/api/vans/[vanId]/ordering`.
+- Enforced on guest checkout, signed-in orders, stop availability, tracker, reorder and the WhatsApp bot (replies "busy"). The van's own team can still enter orders (WhatsApp import). Branding saves keep the resume time.
+- Customers see "We're very busy — online orders paused until HH:MM"; open van pages refresh every minute.
