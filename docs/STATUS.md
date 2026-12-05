@@ -235,3 +235,7 @@ Re-checked every customer-side finding against the latest main and the live site
   - Driver screen showed "GPS problem:" with no message after a position change in the test browser.
   - Analytics "sales by day of week" put a Friday sale under Wednesday in the test copy (may be the test clock).
   - Date and time boxes follow the phone's language, so a phone set to US English shows mm/dd/yyyy.
+- 5 Dec, later: the owner confirmed the plan is **one van per account**. "Unlimited Vans" removed from
+  `lib/subscriptionConfig.ts` (homepage, dashboard and admin plan lists). The vans API already limits an account
+  to its plan's `max_vans` (1 when no plan row says otherwise). The homepage still says "No setup fees" while
+  done-for-you set-up is now offered "for a small fee" — wording for the owner to decide.
