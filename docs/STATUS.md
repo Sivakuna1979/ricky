@@ -274,3 +274,16 @@ Re-checked every customer-side finding against the latest main and the live site
 - `ownerIsLive()` (lib/tracking/visibility.ts): tracking_status 'live' + newest fix sent from a signed-in phone (driver_id set) → shown regardless of timetable hours or a closure. Tracker boxes (no driver_id) still follow the timetable. "Never show" still wins.
 - Used by publicVanPosition (maps) and the tracking snapshot (van page).
 - Home map (VanMapPublic): only live vans get a pin (with the van's logo); no pin at the registered postcode. Refreshes every 20 s. Listing cards still use the postcode for distance.
+
+## 2026-12-05 — Plan to switch on everything (database catch-up) — REHEARSED, NOT RUN ON LIVE
+- Pending on live: 20240046–48, 20240050–64 and 20240068 (19 files, ~3,700 lines). Live already has 49, 65, 66, 67.
+- Rehearsed on a practice Postgres 16 (+PostGIS, vector, Supabase stand-ins) built to match live (01–45, 49, 65–67):
+  all 19 ran cleanly in order. Running them a second time failed in 4 files (CREATE POLICY / ADD CONSTRAINT
+  without a guard) — fixed in 55, 57, 58, 63 with DROP … IF EXISTS. Now all 19 pass three times in a row.
+- Result: +103 tables (all with row-level security on), new columns only on businesses, menu_items, qr_codes,
+  reviews, subscriptions, supplier_records. Nothing dropped. Data edits: orders.service_date filled from
+  created_at where empty (54); reviews.business_id filled from the van (56). 57 drops the one-QR-per-van unique rule.
+- Access test (20240064): before, a signed-in owner could set their own subscription to 'active'; after, the
+  update does nothing and the owner can still read it.
+- One-paste file: `supabase/catchup/2026-12-05_switch_on_everything.sql` — all 19 in one transaction
+  (all or nothing), safe to re-run. Waiting for the owner's go-ahead; not to be run without it.

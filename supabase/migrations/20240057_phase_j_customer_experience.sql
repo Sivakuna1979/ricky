@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS customer_favourite_items (
   PRIMARY KEY (customer_id, menu_item_id)
 );
 ALTER TABLE customer_favourite_items ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "favourite_items_own" ON customer_favourite_items;
 CREATE POLICY "favourite_items_own" ON customer_favourite_items
   FOR ALL USING (customer_id IN (SELECT id FROM customers WHERE user_id = auth_user_id()))
   WITH CHECK (customer_id IN (SELECT id FROM customers WHERE user_id = auth_user_id()));
@@ -66,6 +67,7 @@ CREATE TABLE IF NOT EXISTS customer_favourite_stops (
   PRIMARY KEY (customer_id, stop_id)
 );
 ALTER TABLE customer_favourite_stops ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "favourite_stops_own" ON customer_favourite_stops;
 CREATE POLICY "favourite_stops_own" ON customer_favourite_stops
   FOR ALL USING (customer_id IN (SELECT id FROM customers WHERE user_id = auth_user_id()))
   WITH CHECK (customer_id IN (SELECT id FROM customers WHERE user_id = auth_user_id()));
@@ -165,6 +167,7 @@ ALTER TABLE customer_events ENABLE ROW LEVEL SECURITY;
 -- writes go through a server API route using the service-role key (so an
 -- anonymous visitor's browser session can never read another business's
 -- funnel numbers).
+DROP POLICY IF EXISTS "customer_events_business_read" ON customer_events;
 CREATE POLICY "customer_events_business_read" ON customer_events
   FOR SELECT USING (
     business_id IN (SELECT my_business_ids())

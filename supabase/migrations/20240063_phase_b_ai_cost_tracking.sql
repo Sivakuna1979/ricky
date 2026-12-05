@@ -40,5 +40,6 @@ ALTER TABLE ai_usage_log ENABLE ROW LEVEL SECURITY;
 -- Platform-wide AI spend is the SaaS owner's cost, not any one business's —
 -- only super_admin can read it. All writes go through the admin (service
 -- role) client, which bypasses RLS entirely, so no insert policy is needed.
+DROP POLICY IF EXISTS "ai_usage_log_super_admin_read" ON ai_usage_log;
 CREATE POLICY "ai_usage_log_super_admin_read" ON ai_usage_log
   FOR SELECT USING (is_super_admin());

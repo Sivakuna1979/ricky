@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS business_goals (
 );
 CREATE INDEX IF NOT EXISTS idx_business_goals_active ON business_goals(business_id, goal_type) WHERE is_active = true;
 ALTER TABLE business_goals ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "business_goals_business" ON business_goals;
 CREATE POLICY "business_goals_business" ON business_goals
   FOR ALL USING (business_id IN (SELECT my_business_ids()) OR business_id IN (SELECT my_staff_business_ids()) OR is_super_admin())
   WITH CHECK (business_id IN (SELECT my_business_ids()) OR business_id IN (SELECT my_staff_business_ids()) OR is_super_admin());
@@ -83,6 +84,7 @@ CREATE TABLE IF NOT EXISTS business_budgets (
   UNIQUE (business_id, category, period_start)
 );
 ALTER TABLE business_budgets ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "business_budgets_business" ON business_budgets;
 CREATE POLICY "business_budgets_business" ON business_budgets
   FOR ALL USING (business_id IN (SELECT my_business_ids()) OR business_id IN (SELECT my_staff_business_ids()) OR is_super_admin())
   WITH CHECK (business_id IN (SELECT my_business_ids()) OR business_id IN (SELECT my_staff_business_ids()) OR is_super_admin());
@@ -118,6 +120,7 @@ CREATE TABLE IF NOT EXISTS attention_items (
 );
 CREATE INDEX IF NOT EXISTS idx_attention_items_business_state ON attention_items(business_id, state);
 ALTER TABLE attention_items ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "attention_items_business" ON attention_items;
 CREATE POLICY "attention_items_business" ON attention_items
   FOR ALL USING (business_id IN (SELECT my_business_ids()) OR business_id IN (SELECT my_staff_business_ids()) OR is_super_admin())
   WITH CHECK (business_id IN (SELECT my_business_ids()) OR business_id IN (SELECT my_staff_business_ids()) OR is_super_admin());
@@ -136,6 +139,7 @@ CREATE TABLE IF NOT EXISTS command_centre_saved_views (
   created_at  TIMESTAMPTZ DEFAULT now()
 );
 ALTER TABLE command_centre_saved_views ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "command_centre_saved_views_business" ON command_centre_saved_views;
 CREATE POLICY "command_centre_saved_views_business" ON command_centre_saved_views
   FOR ALL USING (business_id IN (SELECT my_business_ids()) OR business_id IN (SELECT my_staff_business_ids()) OR is_super_admin())
   WITH CHECK (business_id IN (SELECT my_business_ids()) OR business_id IN (SELECT my_staff_business_ids()) OR is_super_admin());

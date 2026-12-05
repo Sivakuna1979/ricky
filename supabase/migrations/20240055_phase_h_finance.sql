@@ -136,6 +136,7 @@ CREATE TABLE IF NOT EXISTS finance_documents (
 );
 CREATE INDEX IF NOT EXISTS idx_finance_documents_business ON finance_documents(business_id, created_at);
 
+ALTER TABLE expenses DROP CONSTRAINT IF EXISTS fk_expenses_document;
 ALTER TABLE expenses ADD CONSTRAINT fk_expenses_document FOREIGN KEY (document_id) REFERENCES finance_documents(id) ON DELETE SET NULL;
 
 
@@ -173,6 +174,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_supplier_invoices_unique_number
   ON supplier_invoices(business_id, supplier_id, invoice_number) WHERE invoice_number IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_supplier_invoices_business_status ON supplier_invoices(business_id, status);
 
+ALTER TABLE finance_documents DROP CONSTRAINT IF EXISTS fk_finance_documents_invoice;
 ALTER TABLE finance_documents ADD CONSTRAINT fk_finance_documents_invoice FOREIGN KEY (linked_supplier_invoice_id) REFERENCES supplier_invoices(id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS supplier_invoice_payments (
