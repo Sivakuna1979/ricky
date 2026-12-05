@@ -15,7 +15,7 @@ function baseUrl() {
   const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https')
   return `${proto}://${host}`
 }
-const shareTitle = (c: any) => plainText(`${c.badge === 'DEAL' ? 'Deal: ' : ''}${c.title}${c.kind === 'today' ? '' : ` · ${c.headline}`} — ${c.business.name}`)
+const shareTitle = (c: any) => plainText(c.kind === 'menu' ? `${c.business.name} — menu · order online` : `${c.badge === 'DEAL' ? 'Deal: ' : ''}${c.title}${c.kind === 'today' ? '' : ` · ${c.headline}`} — ${c.business.name}`)
 
 export async function generateMetadata({ params, searchParams }: any) {
   const card = await loadShare(params.kind, params.id)
