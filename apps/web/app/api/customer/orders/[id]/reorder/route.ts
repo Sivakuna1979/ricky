@@ -10,6 +10,7 @@ import { requireCustomer } from '@/lib/customer/identity'
 // only thing that actually adds items to the cart, and only for items it
 // already found in its own live menu fetch — this endpoint's job is
 // purely to compute the diff to show the customer before they confirm.
+import { acceptsOnline } from '@/lib/ordering/pause'
 export async function GET(_req, { params }: { params: { id: string } }) {
   const supabase = await createClient()
   const admin = await createAdminClient()
@@ -25,7 +26,7 @@ export async function GET(_req, { params }: { params: { id: string } }) {
     return NextResponse.json({ error: 'Order not found' }, { status: 404 })
   }
 
-  const { data: van } = await admin.from('vans').select('id, slug, name, accepts_online_orders, is_active').eq('id', order.van_id).maybeSingle()
+  const { data: van } = await admin.from('vans').select('id, slug, name, accepts_online_orders, is_active, brand').eq('id', order.van_id).maybeSingle()
   if (!van || !van.is_active) {
     return NextResponse.json({ van: null, vanAvailable: false, items: [] })
   }
@@ -53,7 +54,7 @@ export async function GET(_req, { params }: { params: { id: string } }) {
   })
 
   return NextResponse.json({
-    vanAvailable: !!van.accepts_online_orders,
+    vanAvailable: acceptsOnline(van),
     van: { id: van.id, slug: van.slug, name: van.name },
     items,
   })

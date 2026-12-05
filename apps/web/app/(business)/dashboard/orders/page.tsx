@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { OrderManageRow } from '@/components/orders/OrderManageRow'
 import { WhatsAppImport } from '@/components/orders/WhatsAppImport'
 import { NewOrderWatcher } from '@/components/orders/NewOrderWatcher'
+import { OrderingPauseControl } from '@/components/ordering/OrderingPauseControl'
 import { isSuperAdmin as checkSuperAdmin } from '@/lib/isSuperAdmin'
 import { MobileNav } from '@/components/dashboard/MobileNav'
 
@@ -111,6 +112,8 @@ export default async function OrdersPage() {
             <p style={{ color:'#888', margin:'0 0 14px', fontSize:13 }}>{biz.name} — all recent orders</p>
 
             <NewOrderWatcher />
+
+            <OrderingPauseControl vans={(vans ?? []).map(v => ({ id: v.id, name: v.name }))} />
 
             {vanIds.length > 0 && <WhatsAppImport vanId={vanIds[0]} businessId={biz.id} />}
 

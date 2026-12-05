@@ -6,6 +6,7 @@ import { FOODTAXI_MONTHLY_PRICE_GBP, FOODTAXI_PLAN_FEATURES } from '@/lib/subscr
 import { computeHasAccess, embeddedSubscription, getSubscriptionState, isSignupTrial, trialDaysRemaining } from '@/lib/subscriptionAccess'
 import { getFreshVanIds } from '@/lib/tracking/liveness'
 import { OperationsSummary } from '@/components/operations/OperationsSummary'
+import { OrderingPauseControl } from '@/components/ordering/OrderingPauseControl'
 import { MobileNav } from '@/components/dashboard/MobileNav'
 
 const PLAN_FEATURES = FOODTAXI_PLAN_FEATURES
@@ -279,6 +280,8 @@ export default async function BusinessDashboardPage() {
               </div>
               <span style={{ color:'#fff', fontSize:18 }}>→</span>
             </a>
+
+            <OrderingPauseControl vans={(vans ?? []).filter(v => v.is_active !== false).map(v => ({ id: v.id, name: v.name }))} />
 
             <OperationsSummary />
 

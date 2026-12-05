@@ -7,6 +7,7 @@ import { addDays, dowOfDate } from '@/lib/tracking/londonTime'
 import { closureOn, publicClosure, shortDate } from '@/lib/closures/closures'
 import { stopOrderState, ORDER_WINDOW_DAYS } from './stopAvailability'
 
+import { acceptsOnline } from './pause'
 export function buildOrderingDays(input: {
   van: any
   schedule: any[]
@@ -16,7 +17,7 @@ export function buildOrderingDays(input: {
   liveByScheduleId?: Record<string, string> | null
 }) {
   const { van, schedule, closures, london, liveByScheduleId } = input
-  const accepts = van?.accepts_online_orders !== false && van?.is_active !== false
+  const accepts = acceptsOnline(van)
   return Array.from({ length: ORDER_WINDOW_DAYS }, (_, i) => {
     const date = addDays(london.date, i)
     const dow = dowOfDate(date)

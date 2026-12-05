@@ -155,7 +155,8 @@ export default function VanProfileClient({ slug }: { slug: string }) {
   useEffect(() => {
     const onVis = () => { if (document.visibilityState === 'visible') refreshOrdering() }
     document.addEventListener('visibilitychange', onVis)
-    return () => document.removeEventListener('visibilitychange', onVis)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') refreshOrdering() }, 60000)
+    return () => { document.removeEventListener('visibilitychange', onVis); clearInterval(t) }
   }, [slug]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -369,6 +370,14 @@ export default function VanProfileClient({ slug }: { slug: string }) {
     !form.phone.trim() ? '📞 phone number' : null,
   ].filter(Boolean)
 
+  // "Busy — online orders paused" (set by the van with one tap)
+  const orderingPaused = data?.liveStatus?.orderingOpen === false
+  const resumeAt = data?.liveStatus?.orderingResumeAt
+  const resumeClock = resumeAt ? new Date(resumeAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : ''
+  const pausedText = resumeClock
+    ? `We're very busy right now — online orders are paused until ${resumeClock}. You can still order at the van.`
+    : `We're very busy right now — online orders are paused for a little while. You can still order at the van.`
+
   const goToCheckout = () => {
     setView('checkout')
     track('checkout_start', { business_id: data?.business?.id, van_id: data?.vans?.[0]?.id })
@@ -412,6 +421,11 @@ export default function VanProfileClient({ slug }: { slug: string }) {
       setPlacedOrderId(json.id ?? '')
       setView('done')
       track('order_completed', { business_id: data?.business?.id, van_id: data?.vans?.[0]?.id })
+    } else if (res.status === 409 && json.code === 'ORDERS_PAUSED') {
+      // The van paused online orders (too busy) after this page loaded.
+      // Keep the basket so they can send it once orders are back on.
+      refreshOrdering()
+      alert(json.error ?? pausedText)
     } else if (res.status === 409 && json.stop_unavailable) {
       // The server checked the stop and the date again and said no (closed
       // that day, stop cancelled, collection time passed…). Say why, clear
@@ -700,6 +714,11 @@ export default function VanProfileClient({ slug }: { slug: string }) {
             You are ordering for collection at <b style={{ color:'#fff' }}>{pickupStop.location_name}{stopVillage(pickupStop) ? `, ${stopVillage(pickupStop)}` : ''}</b> on <b style={{ color:'#fff' }}>{longDay(selectedPickupDay.date)}</b>, scheduled <b style={{ color:'#fff' }}>{pickupStop.arrival_time}</b>.
           </div>
         )}
+        {orderingPaused && (
+          <div role="status" style={{ fontSize:14, fontWeight:700, color:'#fecaca', background:'rgba(239,68,68,0.12)', border:'1px solid rgba(239,68,68,0.4)', borderRadius:12, padding:'12px 14px', margin:'0 0 10px', textAlign:'center', lineHeight:1.45 }}>
+            ⏸ {pausedText} Your basket is saved.
+          </div>
+        )}
         <button onClick={placeOrder} disabled={placing} style={{ width:'100%', padding:'16px', borderRadius:14, border:'none', background: placing ? 'color-mix(in srgb, var(--brand, #f97316) 50%, transparent)' : 'linear-gradient(135deg,var(--brand, #f97316),var(--brand2, #ea580c))', color:'#fff', fontSize:16, fontWeight:800, cursor: placing ? 'wait' : 'pointer', opacity: attempted && missingBits.length ? 0.85 : 1 }}>
           {placing ? 'Placing Order…' : `✅ Place Order · £${cartTotal.toFixed(2)}`}
         </button>
@@ -847,7 +866,7 @@ export default function VanProfileClient({ slug }: { slug: string }) {
         <div style={{ padding:'0 16px 16px' }}>
           {data?.liveStatus?.orderingOpen === false ? (
             <div style={{ width:'100%', padding:'16px', borderRadius:14, background:'rgba(107,114,128,0.15)', border:'1px solid rgba(107,114,128,0.3)', color:'#9ca3af', fontSize:14, fontWeight:700, textAlign:'center' }}>
-              🚫 Online ordering is currently closed for this van
+              ⏸ {pausedText}
             </div>
           ) : (
             <button onClick={() => { if (cartCount > 0) goToCheckout(); else document.getElementById('menu-top')?.scrollIntoView({ behavior:'smooth' }) }} style={{ width:'100%', padding:'16px', borderRadius:14, border:'none', background:'linear-gradient(135deg,var(--brand, #f97316),var(--brand2, #ea580c))', color:'#fff', fontSize:16, fontWeight:800, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:10 }}>

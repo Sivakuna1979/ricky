@@ -8,6 +8,7 @@ import { findOrCreateCrmCustomer } from '@/lib/crm/identity'
 import { round2 } from '@/lib/finance/money'
 import { getAuthedUserProfile, getOrCreateCustomerRecord } from '@/lib/customer/identity'
 import { rateLimitResponse } from '@/lib/rateLimit'
+import { orderingPause, pausedMessage, resumeIfExpired } from '@/lib/ordering/pause'
 
 const SB_URL = () => process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
 const ANON_KEY = () => process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ''
@@ -113,12 +114,16 @@ export async function POST(req: NextRequest) {
       // the Phase J audit: toggling accepts_online_orders had no real
       // effect on guest checkout). Now authoritative here, not just shown
       // as a badge on the van page.
-      const { data: vanRow } = await admin.from('vans').select('accepts_online_orders, is_active').eq('id', van_id).maybeSingle()
+      const { data: vanRow } = await admin.from('vans').select('id, accepts_online_orders, is_active, brand').eq('id', van_id).maybeSingle()
       if (!vanRow || !vanRow.is_active) {
         return NextResponse.json({ error: 'This van is not currently available for online ordering.' }, { status: 409 })
       }
-      if (vanRow.accepts_online_orders === false) {
-        return NextResponse.json({ error: 'Online ordering is currently closed for this van — please check back later, or order via WhatsApp/in person if available.' }, { status: 409 })
+      // "Busy — pause online orders": refuse customers, but never the van's
+      // own team typing in an order (e.g. a WhatsApp import from the dashboard).
+      const pause = orderingPause(vanRow)
+      if (pause.expired) await resumeIfExpired(admin, vanRow)
+      if (pause.paused && !(await isVanTeam(van_id))) {
+        return NextResponse.json({ error: pausedMessage(pause), code: 'ORDERS_PAUSED', resumeAt: pause.resumeAt }, { status: 409 })
       }
     }
 
@@ -282,4 +287,17 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     return NextResponse.json({ error: err.message ?? 'Failed' }, { status: 500 })
   }
+}
+
+
+// Is the signed-in user someone who runs this van (owner / staff)?
+async function isVanTeam(vanId: string): Promise<boolean> {
+  try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return false
+    const { data } = await supabase.rpc('my_van_ids')
+    const ids = (data ?? []).map((v: any) => (typeof v === 'string' ? v : v.my_van_ids ?? v.id))
+    return ids.includes(vanId)
+  } catch { return false }
 }

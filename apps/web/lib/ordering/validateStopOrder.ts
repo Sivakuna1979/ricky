@@ -9,6 +9,7 @@ import { closureOn, isIsoDate, longDate } from '@/lib/closures/closures'
 import { loadClosures } from '@/lib/closures/store'
 import { stopOrderState } from './stopAvailability'
 import { liveStatusBySchedule } from './orderingDays'
+import { acceptsOnline } from './pause'
 
 export type StopOrderCheck =
   | { ok: true; stopId: string | null; serviceDate: string; stop: any | null }
@@ -21,7 +22,7 @@ export async function validateStopOrder(admin: any, input: { vanId: string | nul
 
   const closures = await loadClosures(admin, input.vanId)
   const closed = !!closureOn(closures, date)
-  const accepts = input.van ? (input.van.accepts_online_orders !== false && input.van.is_active !== false) : true
+  const accepts = input.van ? acceptsOnline(input.van) : true
 
   let stop: any = null
   if (input.pickupStopId) {

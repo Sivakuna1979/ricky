@@ -19,7 +19,7 @@ export function LiveStatusBadge({ liveStatus }: { liveStatus: any }) {
           {tradingLabel}
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: orderingOpen ? 'rgba(59,130,246,0.15)' : 'rgba(107,114,128,0.15)', border: `1px solid ${orderingOpen ? 'rgba(59,130,246,0.4)' : 'rgba(107,114,128,0.3)'}`, borderRadius: 20, padding: '4px 12px', fontSize: 12, fontWeight: 700, color: orderingOpen ? '#93c5fd' : '#9ca3af' }}>
-          {orderingOpen ? 'Ordering Open' : 'Ordering Closed'}
+          {orderingOpen ? 'Ordering Open' : 'Busy · orders paused'}
         </span>
       </div>
       {(currentStop || nextStop) && (

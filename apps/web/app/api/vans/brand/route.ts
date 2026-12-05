@@ -2,10 +2,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { isSuperAdmin } from '@/lib/isSuperAdmin'
+import { RESUME_KEY } from '@/lib/ordering/pause'
 
 export async function PUT(req: NextRequest) {
   try {
-    const { van_id, brand } = await req.json()
+    let { van_id, brand } = await req.json()
     if (!van_id) return NextResponse.json({ error: 'van_id required' }, { status: 400 })
 
     const supabase = await createClient()
@@ -20,6 +21,14 @@ export async function PUT(req: NextRequest) {
       }
     }
 
+    // Keep a running "busy — orders paused until" time: the branding editor
+    // doesn't know about it, so saving branding must not wipe it.
+    try {
+      const adminRead = await createAdminClient()
+      const { data: cur } = await adminRead.from('vans').select('brand').eq('id', van_id).maybeSingle()
+      const keep = cur?.brand?.[RESUME_KEY]
+      if (keep) brand = { ...(brand ?? {}), [RESUME_KEY]: keep }
+    } catch {}
     let { error } = await supabase.from('vans').update({ brand: brand ?? null }).eq('id', van_id)
     if (error && (error.code === '42501' || /permission denied|row-level security|column .* does not exist|brand/.test(error.message))) {
       // Column may be missing pre-migration or RLS blocking — admin client retries.
