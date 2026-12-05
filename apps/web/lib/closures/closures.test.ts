@@ -118,7 +118,7 @@ describe('ordering — can this stop take an order?', () => {
     expect(stopOrderState({ ...base, date: '2026-12-05', closed: true })).toMatchObject({ can: false, block: 'closed_day', label: 'Closed' })
   })
   it('the van\'s own "not accepting online orders" switch is respected', () => {
-    expect(stopOrderState({ ...base, accepts: false })).toMatchObject({ can: false, block: 'ordering_off', label: 'Ordering Closed' })
+    expect(stopOrderState({ ...base, accepts: false })).toMatchObject({ can: false, block: 'ordering_off', label: 'Busy · paused' })
   })
   it('a stop whose collection time has passed cannot', () => {
     expect(stopOrderState({ ...base, nowMinutes: 18 * 60 + 55 })).toMatchObject({ can: false, block: 'stop_passed', label: 'Ordering Closed' })

@@ -716,7 +716,7 @@ export default function VanProfileClient({ slug }: { slug: string }) {
         )}
         {orderingPaused && (
           <div role="status" style={{ fontSize:14, fontWeight:700, color:'#fecaca', background:'rgba(239,68,68,0.12)', border:'1px solid rgba(239,68,68,0.4)', borderRadius:12, padding:'12px 14px', margin:'0 0 10px', textAlign:'center', lineHeight:1.45 }}>
-            ⏸ {pausedText} Your basket is saved.
+            ⏸️ {pausedText} Your basket is saved.
           </div>
         )}
         <button onClick={placeOrder} disabled={placing} style={{ width:'100%', padding:'16px', borderRadius:14, border:'none', background: placing ? 'color-mix(in srgb, var(--brand, #f97316) 50%, transparent)' : 'linear-gradient(135deg,var(--brand, #f97316),var(--brand2, #ea580c))', color:'#fff', fontSize:16, fontWeight:800, cursor: placing ? 'wait' : 'pointer', opacity: attempted && missingBits.length ? 0.85 : 1 }}>
@@ -866,7 +866,7 @@ export default function VanProfileClient({ slug }: { slug: string }) {
         <div style={{ padding:'0 16px 16px' }}>
           {data?.liveStatus?.orderingOpen === false ? (
             <div style={{ width:'100%', padding:'16px', borderRadius:14, background:'rgba(107,114,128,0.15)', border:'1px solid rgba(107,114,128,0.3)', color:'#9ca3af', fontSize:14, fontWeight:700, textAlign:'center' }}>
-              ⏸ {pausedText}
+              ⏸️ {pausedText}
             </div>
           ) : (
             <button onClick={() => { if (cartCount > 0) goToCheckout(); else document.getElementById('menu-top')?.scrollIntoView({ behavior:'smooth' }) }} style={{ width:'100%', padding:'16px', borderRadius:14, border:'none', background:'linear-gradient(135deg,var(--brand, #f97316),var(--brand2, #ea580c))', color:'#fff', fontSize:16, fontWeight:800, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:10 }}>
