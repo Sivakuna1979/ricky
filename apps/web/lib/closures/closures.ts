@@ -91,6 +91,7 @@ function whenText(c: { start_date: string; end_date: string }, today: string): s
 export function publicClosure(c: Closure, date: string, today: string) {
   const custom = String(c.announcement ?? '').trim()
   return {
+    id: c.id,
     date,
     start_date: c.start_date,
     end_date: c.end_date,
