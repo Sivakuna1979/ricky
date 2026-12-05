@@ -167,9 +167,9 @@ Owner's spec: "FOODTAXI — MANUAL CLOSURE MANAGEMENT & ORDER AT EACH STOP". Bui
 - **One rule decides whether a stop can take an order** (`lib/ordering/stopAvailability.ts`), used for the buttons and again on the server at checkout (`lib/ordering/validateStopOrder.ts`): the van's own "accepting online orders" switch, a closed date, a stop cancelled or already left today, a collection time that has passed, the stop belonging to this van and this weekday, and the existing 7-day ordering window. No new cut-off times were invented. A refused order says why and clears the choice — the stop is never swapped silently.
 - The standalone tracking page's Order buttons link to the van page with the stop and date pre-selected.
 
-**Tests.** 37 new unit tests (218 in total). Browser test of the owner's 16 scenarios against a stand-in database: see the results line below.
+**Tests (2026-12-05, 00:10).** 37 new unit tests (218 in total, all pass). Browser tests against a stand-in database, all passing on the final build: closures + stop ordering, the owner's 16 scenarios, 75 checks (`closure-test.js`); phone menu, 23 checks; live GPS tracking regression, 62 checks; Driver screen, 22 checks; no script errors on 28 pages; clean production build. One real bug found and fixed by the tests: after an order was refused for a just-closed day, the day picker at checkout did not show that day as CLOSED until the next refresh. **Not tested: a real phone, and the live database** (the closures table exists there but no closure has been made on it yet).
 
-**Owner approved publishing (2026-12-04, 23:36) and ran `20240067_van_closures.sql` on live (23:38, "Success. No rows returned").** Still to do: finish the 16-scenario browser test, push to `main`, and confirm on the live site once Vercel's daily limit lifts.
+**Owner approved publishing (2026-12-04, 23:36) and ran `20240067_van_closures.sql` on live (23:38, "Success. No rows returned").** Pushed to `main` 2026-12-05 00:1x. **Still to do: confirm on the live site once Vercel's daily limit lifts** (the push is waiting; Vercel does not retry by itself, so a further push or a redeploy is needed then).
 
 ## Phone menu, and pages redrawing after load (2026-12-04, late — built, not yet published)
 

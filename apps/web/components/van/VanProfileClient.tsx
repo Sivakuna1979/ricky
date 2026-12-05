@@ -119,7 +119,13 @@ export default function VanProfileClient({ slug }: { slug: string }) {
   // Fresh closures and availability (after the server refuses a stop, or when
   // the page comes back to the front) without disturbing the basket.
   const refreshOrdering = () => fetch(`/api/van-profile/${slug}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
-    .then(d => { if (d?.business) setData((prev: any) => prev ? { ...prev, ordering: d.ordering, liveStatus: d.liveStatus, schedule: d.schedule } : d) }).catch(() => {})
+    .then(d => {
+      if (!d?.business) return
+      setData((prev: any) => prev ? { ...prev, ordering: d.ordering, liveStatus: d.liveStatus, schedule: d.schedule } : d)
+      // This answer is newer than the tracker's last snapshot (the tracker is
+      // not on screen during checkout), so it must win until the next poll.
+      setLiveSnap(null)
+    }).catch(() => {})
   useEffect(() => {
     const onVis = () => { if (document.visibilityState === 'visible') refreshOrdering() }
     document.addEventListener('visibilitychange', onVis)
