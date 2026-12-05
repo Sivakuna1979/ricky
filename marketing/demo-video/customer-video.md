@@ -1,6 +1,6 @@
 # Customer video — "Howe & Co Fish & Chips: find us, track us, order ahead"
 
-For Howe and Co's own customers. 9:16, about 1 min 45 s. Voice: ElevenLabs "Liam" (the owner's choice).
+For Howe and Co's own customers. 9:16, 1 min 26 s (built 5 Dec 2026; 3D style, navy and gold). Voice: ElevenLabs "Liam" (the owner's choice).
 Branded with the van's own logo and colours, taken from the live page (navy, gold #FFB81C).
 Asked for by the owner on 5 Dec 2026: "only my van, for my customer, how it works, explain everything —
 write the deep details and promote first, plan it and create."
@@ -42,3 +42,10 @@ write the deep details and promote first, plan it and create."
 | 12 | Good to know | Page showing CLOSED | Good to know. If we ever have to miss a day, our page will tell you straight away. |
 | 13 | Good to know | Stop marked "Ordering Closed" | And ordering for a stop closes once we've left it, so don't leave it too late! |
 | 14 | Ending | Logo, QR code, web address | So tonight, skip the guessing. Go to the food taxi dot com, tap Howe and Co, and order ahead. See you at your stop! |
+
+## As built
+- File: `howe-and-co-how-to-order-1080x1920.mp4` (1080x1920, 30 fps, -14 LUFS) plus a captions .srt. Not kept in the repo.
+- Filmed on a test copy loaded with the live menu (40 items), all 49 stops and the live logo and colours;
+  Friday's and Saturday's stops were given map positions by address lookup for the film.
+- The ending carries a QR code to https://www.thefoodtaxi.com/van/howe-and-co-fish-and-chips.
+- Sound effects are not in yet: the saved ElevenLabs key has voice-over permission only.
