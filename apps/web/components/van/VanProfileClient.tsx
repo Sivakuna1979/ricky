@@ -8,6 +8,7 @@ import { LiveStatusBadge } from '@/components/van/LiveStatusBadge'
 import { sortCategories } from '@/lib/categoryOrder'
 import { pushSupported, subscribeToVanArrival } from '@/lib/push/client'
 import { createClient as createBrowserSupabase } from '@/lib/supabase/client'
+import { ShareNoticeButton } from '@/app/closed/[id]/ShareNoticeButton'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const TYPE_EMOJI: Record<string, string> = {
@@ -777,6 +778,11 @@ export default function VanProfileClient({ slug }: { slug: string }) {
             <div style={{ fontSize:15, fontWeight:900, color:'#fca5a5', letterSpacing:0.2 }}>🔴 {noticeClosure.start_date === noticeClosure.end_date ? noticeClosure.title : noticeClosure.rangeTitle}</div>
             <div style={{ fontSize:14, color:'#fee2e2', lineHeight:1.5, marginTop:6 }}>{noticeClosure.message}</div>
             {noticeClosure.reason && <div style={{ fontSize:12, color:'#fca5a5', marginTop:6 }}>Reason: {noticeClosure.reason}</div>}
+            {noticeClosure.id && (
+              <div style={{ marginTop:12 }}>
+                <ShareNoticeButton url={`${typeof window !== 'undefined' ? window.location.origin : 'https://www.thefoodtaxi.com'}/closed/${noticeClosure.id}`} title={`${noticeClosure.title} · ${business.name}`} style={{ padding:'9px 14px', fontSize:13 }} />
+              </div>
+            )}
           </div>
         </div>
       )}
