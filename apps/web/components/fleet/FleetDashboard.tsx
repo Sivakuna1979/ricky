@@ -44,7 +44,7 @@ function VehiclesTab() {
   const [expanded, setExpanded] = useState<string | null>(null)
 
   const load = () => fetch('/api/vehicles').then(r => r.json()).then(d => setVans(Array.isArray(d) ? d : []))
-  useEffect(load, [])
+  useEffect(() => { load() }, [])   // load() returns a promise: never hand it to useEffect, or React calls it as cleanup and the tab crashes
 
   return (
     <div>
@@ -162,7 +162,7 @@ function EquipmentTab() {
     fetch('/api/equipment').then(r => r.json()).then(d => setEquipment(Array.isArray(d) ? d : []))
     fetch('/api/vans').then(r => r.json()).then(d => setVans(Array.isArray(d) ? d : []))
   }
-  useEffect(load, [])
+  useEffect(() => { load() }, [])   // load() returns a promise: never hand it to useEffect, or React calls it as cleanup and the tab crashes
 
   const submit = async () => {
     if (!form.name) return

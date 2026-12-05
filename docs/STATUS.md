@@ -249,3 +249,8 @@ Re-checked every customer-side finding against the latest main and the live site
 - `/s/<kind>/<id>` pages + `/api/share-image/<kind>/<id>` 1200×630 previews for: deal, dish, stop, today (`/s/today/<slug>?d=<date>`), menu. Closures keep `/closed/<id>`.
 - `lib/share/load.ts` builds each card (public fields only, admin client server-side).
 - Dashboard → Share (`/dashboard/share`) lists every link with View / Copy / Share buttons.
+
+## 2026-12-05 — Fix: Suppliers → Purchase Orders and Fleet → Equipment tabs crashed
+- Found while filming the full demo. Both dashboards did `useEffect(load, [])` where `load()` returns a promise;
+  React treats a returned value as the clean-up function and called the promise on tab switch → "n is not a
+  function" and the page crashed. Now `useEffect(() => { load() }, [])` (4 places). Checked on the test copy: both tabs open.

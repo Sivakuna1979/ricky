@@ -29,7 +29,7 @@ function SuppliersTab() {
   const [error, setError] = useState('')
 
   const load = () => fetch('/api/suppliers').then(r => r.json()).then(d => setSuppliers(Array.isArray(d) ? d : []))
-  useEffect(load, [])
+  useEffect(() => { load() }, [])   // load() returns a promise: never hand it to useEffect, or React calls it as cleanup and the tab crashes
 
   const submit = async () => {
     if (!form.supplier_name) return setError('Supplier name required')
@@ -88,7 +88,7 @@ function PurchaseOrdersTab() {
     fetch('/api/suppliers').then(r => r.json()).then(d => setSuppliers(Array.isArray(d) ? d : []))
     fetch('/api/stock/items').then(r => r.json()).then(d => setItems(Array.isArray(d) ? d : []))
   }
-  useEffect(load, [])
+  useEffect(() => { load() }, [])   // load() returns a promise: never hand it to useEffect, or React calls it as cleanup and the tab crashes
 
   const submit = async () => {
     const validLines = lines.filter(l => l.stock_item_id && l.quantity_ordered)
