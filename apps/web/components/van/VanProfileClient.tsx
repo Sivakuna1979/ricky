@@ -8,6 +8,7 @@ import { LiveStatusBadge } from '@/components/van/LiveStatusBadge'
 import { sortCategories } from '@/lib/categoryOrder'
 import { pushSupported, subscribeToVanArrival } from '@/lib/push/client'
 import { createClient as createBrowserSupabase } from '@/lib/supabase/client'
+import { StopAlertBell } from '@/components/stopAlerts/StopAlertBell'
 import { ShareNoticeButton } from '@/app/closed/[id]/ShareNoticeButton'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -820,11 +821,14 @@ export default function VanProfileClient({ slug }: { slug: string }) {
           onOrder={menuItems?.length > 0 ? (s: any, snap: any) => orderForStop(s.scheduleId, snap.date) : null}
           selectedStopId={pickupStop && !isLivePickup ? pickupStop.id : null}
           selectedDate={pickupStop && !isLivePickup ? selectedPickupDay.date : null}
-          renderStopExtra={(s: any) => s.scheduleId ? (
+          renderStopExtra={(s: any) => s.scheduleId ? (<>
+            {data?.business?.id && data?.vans?.[0]?.id && (
+              <StopAlertBell stop={{ scheduleId: s.scheduleId, name: s.name, arrive: s.arrive }} businessId={data.business.id} vanId={data.vans[0].id} vanName={data.business.name} />
+            )}
             <button onClick={() => toggleFavouriteStop(s.scheduleId)} aria-label={favStopIds.has(s.scheduleId) ? 'Remove this stop from favourites' : 'Favourite this stop'} style={{ background:'none', border:'none', cursor:'pointer', fontSize:14, padding:'3px 2px 3px 4px', lineHeight:1, flexShrink:0 }}>
               {favStopIds.has(s.scheduleId) ? '❤️' : '🤍'}
             </button>
-          ) : null}
+          </>) : null}
         />
         {stopError && view === 'menu' && (
           <div role="alert" style={{ fontSize:13, fontWeight:700, color:'#fecaca', background:'rgba(220,38,38,0.16)', border:'1px solid rgba(248,113,113,0.45)', borderRadius:10, padding:'10px 12px', marginTop:10, lineHeight:1.5 }}>⚠️ {stopError}</div>

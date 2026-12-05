@@ -13,6 +13,7 @@ import type { Fix } from './ingestFormat'
 
 const MIN_INTERVAL_MS = 3000
 
+import { notifyStopStatus } from '@/lib/stopAlerts/notify'
 export async function recordPosition(admin: any, vanId: string, fix: Fix, driverId: string | null = null) {
   const { data: van } = await admin.from('vans').select('*').eq('id', vanId).maybeSingle()
   if (!van) return { ok: false, status: 404, reason: 'van_not_found' }
@@ -70,6 +71,8 @@ export async function recordPosition(admin: any, vanId: string, fix: Fix, driver
         if (c.status === 'departed') update.actual_departure_at = fix.recordedAt
         await admin.from('route_session_stops').update(update).eq('id', c.id)
       }
+      // After every change is saved, so alerts see the route as it now is.
+      for (const c of changes) await notifyStopStatus(admin, c.id, c.status)
     }
   } catch (_e) { /* see above */ }
 
