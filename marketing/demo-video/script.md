@@ -11,7 +11,8 @@ prices and Saturday stops as they appear on the public page. Demo customers are 
 Owner's notes on version 1 (5 Dec): male voice, more excitement; show everything, not just ordering;
 say that hygiene management comes free; professional finish.
 
-Voice: British male, AI-generated (Kokoro "bm_fable", slightly quick). Original music bed under the voice.
+Voice (version 3, 5 Dec — the owner found the free voices not energetic enough): ElevenLabs "Liam", excited delivery,
+through the owner's own ElevenLabs account. Captions follow the exact spoken words. Original music bed under the voice.
 
 | # | Time | On screen | Voice-over |
 |---|------|-----------|-----------|
