@@ -71,7 +71,7 @@ export async function loadShare(kind: string, id: string): Promise<ShareCard | n
       if (!d) return null
       const ctx = await businessForVan(admin, d.van_id); if (!ctx) return null
       const { data: links } = await admin.from('menu_deal_items').select('menu_items(name)').eq('deal_id', d.id)
-      const names = (links ?? []).map((l: any) => l.menu_items?.name).filter(Boolean)
+      const names = (links ?? []).map((l: any) => l.menu_items?.name).filter(Boolean).map((n: string) => String(n).trim())
       const message = !d.active
         ? 'This deal has finished — see the menu for what’s on now.'
         : names.length ? `Any ${d.quantity} of: ${names.join(', ')} — just ${money(d.deal_price)}.` : `${d.quantity} for ${money(d.deal_price)}.`
