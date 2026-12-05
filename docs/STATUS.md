@@ -260,3 +260,11 @@ Re-checked every customer-side finding against the latest main and the live site
 - Stored as `vans.accepts_online_orders = false` + `vans.brand.ordersResumeAt` (no migration). Logic in `lib/ordering/pause.ts`; owner route `/api/vans/[vanId]/ordering`.
 - Enforced on guest checkout, signed-in orders, stop availability, tracker, reorder and the WhatsApp bot (replies "busy"). The van's own team can still enter orders (WhatsApp import). Branding saves keep the resume time.
 - Customers see "We're very busy — online orders paused until HH:MM"; open van pages refresh every minute.
+
+## Stop alerts — "tell me when the van is coming to my stop"
+- 🔔 beside each stop on the van page. Customer picks a phone notification (web push) and/or a text (Twilio SMS, shown only when TWILIO_* env vars exist).
+- Alerts: "on its way" when the van leaves the stop before theirs, "here" on arrival, "can't stop today" when skipped. Sent from `lib/stopAlerts/notify.ts`, called by GPS (`lib/tracking/record.ts`) and the driver's taps (`markStopStatus`). Once per alert per day (`stop_alert_sends`).
+- Routes: `/api/stop-alerts` (GET config / POST / DELETE), turn-off page `/alerts/<id>` (linked in every text).
+- NEEDS migration `20240068_stop_alerts.sql` run in Supabase. Until then the bell says "being switched on".
+- VAPID keys added to Vercel 2026-12-05 (push was not working before: /api/push/vapid-public-key returned 503).
+- iPhone: web push only works once FoodTaxi is added to the Home Screen; the sheet explains this.

@@ -9,6 +9,7 @@ import { runEndOfRouteReview } from '@/lib/automations/evaluators/routes'
 
 // Returns today's (or a given date's) session for a van if one exists —
 // never creates one. Used by POS to show/hide the current-stop banner.
+import { notifyStopStatus } from '@/lib/stopAlerts/notify'
 export async function getSessionForDate(admin: any, vanId: string, serviceDate: string) {
   const { data: session } = await admin.from('route_sessions').select('*').eq('van_id', vanId).eq('service_date', serviceDate).maybeSingle()
   if (!session) return null
@@ -73,6 +74,8 @@ export async function markStopStatus(admin: any, stopId: string, status: 'arrive
   // GPS call) can be corrected.
   if (status === 'pending') { update.actual_arrival_at = null; update.actual_departure_at = null }
   await admin.from('route_session_stops').update(update).eq('id', stopId)
+  // 🔔 customers waiting at this stop (or the next one) hear about it
+  await notifyStopStatus(admin, stopId, status)
 }
 
 // Cancels every stop that has not been visited yet. They stay in the route as
